@@ -21,10 +21,45 @@ function dedent(text: string): string {
 }
 
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), "utf8");
-const readmeBlocks = [...read("../README.md").matchAll(/^```(?:ts|js)\n([\s\S]*?)^```$/gm)].map(
-  (match) => match[1] ?? "",
-);
+const readme = read("../README.md");
+/** The code of every `ts` block, the only language that is run. */
+const tsBlocks = (text: string): string[] =>
+  [...text.matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map((match) => match[1] ?? "");
+const readmeBlocks = tsBlocks(readme);
 const IMPORT = /^import .* from "biz-hours(?:\/format|\/schema-org)?";$/gm;
+
+/** The opening fences that are neither run (`ts`) nor left out on purpose (`bash`, `text`). */
+function unknownFences(text: string): string[] {
+  const fences = text.match(/^[ \t]*(```|~~~).*$/gm) ?? [];
+  // Fences open and close in turn, so every other one opens a block.
+  return fences.filter((line, i) => i % 2 === 0 && !/^```(ts|bash|text)$/.test(line));
+}
+
+/** The entry point that each function is exported from. */
+const ENTRIES = new Map([
+  ["openingHours", "biz-hours"],
+  ["validate", "biz-hours"],
+  ["OpeningHoursError", "biz-hours"],
+  ["formatHours", "biz-hours/format"],
+  ["formatWeek", "biz-hours/format"],
+  ["toSchemaOrg", "biz-hours/schema-org"],
+  ["fromSchemaOrg", "biz-hours/schema-org"],
+]);
+
+/** The functions a block uses or imports without importing them from their own entry point. */
+function importProblems(block: string): string[] {
+  const from = new Map<string, string>();
+  for (const [, names = "", entry = ""] of block.matchAll(/^import \{(.*)\} from "(.*)";$/gm)) {
+    for (const name of names.split(",")) from.set(name.trim().split(" as ")[0] ?? "", entry);
+  }
+  const code = block.replace(IMPORT, "");
+  return [...ENTRIES]
+    .filter(([name, entry]) => {
+      const used = new RegExp(`\\b${name}\\(`).test(code);
+      return (used || from.has(name)) && from.get(name) !== entry;
+    })
+    .map(([name, entry]) => `${name} must be imported from "${entry}"`);
+}
 
 /** A label with the thin and narrow spaces that `Intl` writes turned into ordinary ones. */
 const plain = (text: string | undefined): string => (text ?? "").replace(/\s/g, " ");
@@ -39,14 +74,19 @@ describe("README examples", () => {
     );
   });
 
-  it("import every function they use", () => {
-    const names =
-      /\b(openingHours|validate|OpeningHoursError|formatHours|formatWeek|toSchemaOrg|fromSchemaOrg)(?=\()/g;
-    for (const block of readmeBlocks) {
-      const imports = (block.match(IMPORT) ?? []).join("\n");
-      const used = [...block.replace(IMPORT, "").matchAll(names)].map((match) => match[1] ?? "");
-      for (const name of used) expect(imports, block).toMatch(new RegExp(`\\b${name}\\b`));
+  it("are all in a language that is run or left out on purpose", () => {
+    expect(unknownFences(readme)).toEqual([]);
+    for (const fence of ["```typescript", "```js", "```"]) {
+      expect(unknownFences(`${readme}\n${fence}\nnotRun();\n\`\`\`\n`)).toEqual([fence]);
     }
+  });
+
+  it("import every function from its own entry point", () => {
+    expect(readmeBlocks.flatMap(importProblems)).toEqual([]);
+    const broken = readme.replace('from "biz-hours";', 'from "biz-hours/format";');
+    expect(tsBlocks(broken).flatMap(importProblems)).toEqual([
+      'openingHours must be imported from "biz-hours"',
+    ]);
   });
 
   it("the first example", () => {

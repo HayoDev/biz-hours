@@ -113,6 +113,15 @@ describe("openIntervals forward", () => {
     ]);
   });
 
+  // Converted first, 00:00-03:00 would end at 01:00Z and 02:30-06:00 would start at 01:30Z, since
+  // 02:30 does not exist that night: two periods with a gap between them.
+  it("merges ranges on the wall clock before a clock change is applied", () => {
+    const night = schedule({ sun: ["00:00-03:00", "02:30-06:00"] });
+    expect(take(openIntervals(night, ms("2027-03-27T12:00+01:00")), 1)).toEqual([
+      [ms("2027-03-27T23:00Z"), ms("2027-03-28T04:00Z")],
+    ]);
+  });
+
   it("merges the ranges of a skipped day into the next one", () => {
     expect(take(openIntervals(APIA, ms("2011-12-29T00:00Z")), 1)).toEqual([
       [ms("2011-12-30T18:00Z"), ms("2011-12-31T03:00Z")],
