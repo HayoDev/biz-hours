@@ -126,7 +126,8 @@ export interface ZonedDateTimeLike {
 }
 
 /**
- * What the library needs of a `Temporal.PlainDate`, native or from a polyfill.
+ * What the library needs of a `Temporal.PlainDate`, native or from a polyfill. Its tag keeps out
+ * look-alikes such as a `Temporal.PlainDateTime` or a `{ year, month, day }` object.
  *
  * @example
  * import type { PlainDateLike } from "biz-hours";
@@ -134,6 +135,7 @@ export interface ZonedDateTimeLike {
  * const date: PlainDateLike = Temporal.PlainDate.from("2027-01-04");
  */
 export interface PlainDateLike {
+  readonly [Symbol.toStringTag]: "Temporal.PlainDate";
   readonly year: number;
   readonly month: number;
   readonly day: number;

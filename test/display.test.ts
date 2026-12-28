@@ -6,7 +6,7 @@ import { SEASON, SEASONAL, SHOP, STOCKHOLM } from "./fixtures";
 const hours = openingHours(SHOP);
 const seasonal = openingHours(SEASONAL);
 const r = (start: string, end: string, endsNextDay = false) => ({ start, end, endsNextDay });
-/** A value the types rule out, as plain JavaScript could pass it. */
+/** Passes a value the types refuse: what plain JavaScript could pass, or a stand-in for Temporal. */
 const bad = (value: unknown): DateInput => value as DateInput;
 /** Stands in for a Temporal value, which is recognised by its tag. */
 const fake = (kind: string, text: string) => ({
