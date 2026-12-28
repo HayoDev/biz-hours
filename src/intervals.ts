@@ -43,6 +43,7 @@ function addDay(buffer: Interval[], schedule: CompiledSchedule, day: number): vo
 /**
  * Whole merged intervals, lazily: those ending after `from` in ascending order, or with `-1` those
  * starting before it in descending order. The last one may be cut off beyond `HORIZON_MS`.
+ * Days walked from `from`'s date d: d-2 to d+368, or d+1 (a fall back can begin it early) to d-368.
  */
 export function* openIntervals(
   schedule: CompiledSchedule,
@@ -54,7 +55,8 @@ export function* openIntervals(
   const local = toLocal(from, timeZone);
   const today = dayNumber(local.year, local.month, local.day);
   // Forward starts early, for ranges that run past midnight or were moved by a skipped day.
-  const firstDay = forward ? today - 2 : today;
+  // Backward starts a day late: after a fall back across midnight, tomorrow has already begun.
+  const firstDay = forward ? today - 2 : today + 1;
   const lastDay = today + direction * WALK_DAYS;
   const buffer: Interval[] = [];
   const wanted = ({ start, end }: Interval): boolean => (forward ? end > from : start < from);

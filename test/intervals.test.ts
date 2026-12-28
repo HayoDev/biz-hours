@@ -177,6 +177,17 @@ describe("openIntervals backward", () => {
     ]);
   });
 
+  // St John's clocks fell back from 00:01 on Sunday 7 November 2010 to 23:01 on Saturday, so at the
+  // second 23:30 on Saturday the Sunday range had already begun, at the first 00:00.
+  it("finds an interval that began on the next calendar date before clocks fell back", () => {
+    const night = schedule({ sun: ["00:00-01:00"] }, "America/St_Johns");
+    const from = ms("2010-11-06T23:30-03:30");
+    const sunday = [ms("2010-11-07T02:30Z"), ms("2010-11-07T04:30Z")];
+    expect(take(openIntervals(night, from, -1), 1)).toEqual([sunday]);
+    // Forward agrees: the same interval, so the place is open at `from`.
+    expect(take(openIntervals(night, from), 1)).toEqual([sunday]);
+  });
+
   it("reads only the first days to yield the first interval", () => {
     const rangesOn = vi.fn(shop.rangesOn);
     openIntervals({ ...shop, rangesOn }, ms("2027-01-08T12:30+01:00"), -1).next();
