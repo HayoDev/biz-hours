@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new commit on a pull request cancels the older run. Runs on main are never cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # The development tools need Node 22.12 or later. Node 20 is covered by smoke-node20.
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci
+      - run: npm test
+
+  smoke-node20:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run build
+      # Load the built package on the oldest supported Node.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 20
+      - run: npm run check:smoke
+
+  test-temporal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm test
+        env:
+          REQUIRE_TEMPORAL: "1"
+
+  test-tz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run test:tz
+
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run check:workflows
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run check:package
+      - run: npm run check:types
+      - run: npm run check:smoke
+      - run: npm run check:docs
+      - run: npm run size
+
+  # The one status check to require on main.
+  ci:
+    needs: [test, smoke-node20, test-temporal, test-tz, checks]
+    # Always run: a skipped required check would count as passed.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every job to succeed
+        env:
+          TEST: ${{ needs.test.result }}
+          SMOKE_NODE20: ${{ needs.smoke-node20.result }}
+          TEST_TEMPORAL: ${{ needs.test-temporal.result }}
+          TEST_TZ: ${{ needs.test-tz.result }}
+          CHECKS: ${{ needs.checks.result }}
+        run: |
+          echo "test=$TEST smoke-node20=$SMOKE_NODE20 test-temporal=$TEST_TEMPORAL test-tz=$TEST_TZ checks=$CHECKS"
+          for result in "$TEST" "$SMOKE_NODE20" "$TEST_TEMPORAL" "$TEST_TZ" "$CHECKS"; do
+            if [ "$result" != "success" ]; then
+              echo "A job did not succeed."
+              exit 1
+            fi
+          done

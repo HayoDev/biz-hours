@@ -9,7 +9,8 @@
       "!!reports",
       "!!research_notes",
       "!!.superpowers",
-      "!assets"
+      "!assets",
+      "!CHANGELOG.md"
     ]
   },
   "formatter": {

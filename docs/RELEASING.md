@@ -1,0 +1,167 @@
+# Releasing biz-hours
+
+Steps 1 to 6 are done once. Step 7 is every release after that. Step 8 is for a failed publish.
+
+You need:
+
+- A GitHub account that can create repositories under `HayoDev`.
+- The GitHub CLI (`gh`), signed in.
+- An npm account with two-factor authentication turned on.
+- Node 26 and the project on your machine.
+
+## 1. Create the repository
+
+Create it empty. Do not add a README or a licence. Do not push yet.
+
+```sh
+gh repo create HayoDev/biz-hours --public
+```
+
+## 2. Let GitHub Actions open pull requests
+
+The release tool needs this.
+
+1. Open `github.com/HayoDev/biz-hours`.
+2. Go to **Settings > Actions > General**.
+3. Scroll to **Workflow permissions**.
+4. Tick **Allow GitHub Actions to create and approve pull requests**.
+5. Click **Save**.
+
+If the box is greyed out, turn it on in the organisation's Actions settings first.
+
+Also set how merges are named. Release notes are built from commit messages.
+
+1. Go to **Settings > General > Pull Requests**.
+2. Keep **Allow squash merging** ticked.
+3. Set its default commit message to **Pull request title**.
+
+## 3. Push `main`
+
+Run this in your local copy. If your work is on another branch, merge it into `main` first.
+
+```sh
+git switch main
+git merge --ff-only release-1
+git remote add origin git@github.com:HayoDev/biz-hours.git
+git push -u origin main
+```
+
+Open the **Actions** tab. Wait for **CI** and **Release** to finish.
+
+The **Release** run opens a pull request named like `chore(main): release 0.1.0`. Do not merge it yet.
+
+## 4. Protect `main`
+
+1. Go to **Settings > Rules > Rulesets**.
+2. Click **New ruleset > New branch ruleset**.
+3. Name it `main`.
+4. Set **Enforcement status** to **Active**.
+5. Under **Target branches**, click **Add target > Include default branch**.
+6. Tick **Require a pull request before merging**. Leave required approvals at 0 if you work alone.
+7. Tick **Require status checks to pass**.
+8. Click **Add checks**, type `ci`, and select it.
+9. Click **Create**.
+
+## 5. Publish the first version by hand
+
+npm only accepts a trusted publisher for a package that already exists. So the first version is published from your machine.
+
+1. Open the release pull request.
+2. In the merge box, click **Approve workflows to run**. Wait for `ci` to pass.
+3. Merge it.
+4. Open the **Actions** tab. The **Release** run creates the tag `v0.1.0`.
+5. Its `publish` job **fails**. This is expected the first time.
+6. Publish the tag yourself:
+
+```sh
+git fetch origin --tags
+git switch --detach v0.1.0
+npm ci
+npm run check
+npm login
+npm publish --access public --provenance=false
+git switch main
+git pull
+```
+
+`npm run check` builds the package. Do not skip it.
+
+`--provenance=false` is needed because provenance can only be made on a CI service. Version 0.1.0 has no provenance. Later versions do.
+
+Check the result:
+
+```sh
+npm view biz-hours version
+```
+
+## 6. Set the trusted publisher
+
+Do this when your next release is ready, **not** right after step 5.
+
+A new trusted publisher expires unless it publishes successfully within 2 days. So set it up just before you merge the next release pull request.
+
+1. Sign in at `npmjs.com`.
+2. Go to **Packages > biz-hours > Settings > Trusted publishing**.
+3. Choose **GitHub Actions**.
+4. Fill in:
+   - **Organization or user:** `HayoDev`
+   - **Repository:** `biz-hours`
+   - **Workflow filename:** `release.yml`
+   - **Environment name:** leave empty
+5. Under **Allowed actions**, tick **npm publish**. Without it the workflow cannot publish.
+6. Save.
+7. Merge the release pull request (step 7).
+
+npm does not check these values when you save. A typo shows up only when publishing.
+
+If it expired, delete it, create it again, and publish within 2 days.
+
+After the first successful publish from GitHub, lock down tokens:
+
+1. Go to **Packages > biz-hours > Settings > Publishing access**.
+2. Select **Require two-factor authentication and disallow tokens**.
+3. Click **Update Package Settings**.
+
+No npm token is ever stored in GitHub.
+
+## 7. A normal release
+
+1. Merge your changes into `main` through pull requests.
+2. The release tool keeps one release pull request up to date. It collects every change since the last release.
+3. When you want to release, open that pull request.
+4. Click **Approve workflows to run**. Wait for `ci` to pass.
+5. Merge it.
+6. The **Release** run tags the version and publishes it to npm.
+
+A release pull request appears only for `feat:`, `fix:`, `perf:` and breaking changes (`feat!:` or a `BREAKING CHANGE:` footer). Changes such as `docs:` or `test:` do not cause a release on their own.
+
+Before version 1.0.0:
+
+| Change                     | Example        |
+| -------------------------- | -------------- |
+| `feat:`, `fix:` or `perf:` | 0.1.0 to 0.1.1 |
+| Breaking change            | 0.1.0 to 0.2.0 |
+
+## 8. Publish a tag again
+
+Use this when the tag exists but its publish job failed.
+
+First read the failed job's log and fix the cause, for example the trusted publisher settings. Then run the workflow by hand:
+
+1. Go to **Actions > Release**.
+2. Click **Run workflow**.
+3. Under **Use workflow from**, pick the tag, for example `v0.1.1`.
+4. Type the same tag in the **tag** field.
+5. Click **Run workflow**.
+
+Or from a terminal:
+
+```sh
+gh workflow run release.yml --repo HayoDev/biz-hours --ref v0.1.1 -f tag=v0.1.1
+```
+
+Picking the tag in both places makes the provenance point at the released commit.
+
+If the fix was to `release.yml` itself, pick `main` under **Use workflow from** instead.
+
+If the code at the tag is broken, you cannot publish that tag. Fix it on `main` and make a new release.
