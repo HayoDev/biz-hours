@@ -1,7 +1,8 @@
 // Calendar maths on day numbers: whole days since 1970-01-01. No time zones.
 import type { Weekday } from "./types";
 
-const MS_PER_DAY = 86_400_000;
+/** The length of a day without clock changes. */
+export const MS_PER_DAY: number = 86_400_000;
 
 /** The days of the week, Monday first. */
 export const WEEKDAYS: readonly Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];

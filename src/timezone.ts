@@ -1,4 +1,5 @@
 // Moment to wall-clock fields and back, on Intl.DateTimeFormat.
+import { MS_PER_DAY } from "./calendar";
 
 /** What a clock in a zone shows; `month` is 1 to 12. */
 export interface LocalFields {
@@ -9,8 +10,6 @@ export interface LocalFields {
   minute: number;
   second: number;
 }
-
-const MS_PER_DAY = 86_400_000;
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
 

@@ -1,0 +1,78 @@
+// The one walk over a compiled schedule: merged open intervals as epoch milliseconds.
+import { dayNumber, MS_PER_DAY } from "./calendar";
+import type { CompiledSchedule } from "./parse";
+import { toEpoch, toLocal } from "./timezone";
+
+/** Epoch ms, `start < end`; the place is open at `start` and closed at `end`. */
+export interface Interval {
+  start: number;
+  end: number;
+}
+
+/** How far from `from` the intervals can be relied on. */
+export const HORIZON_MS: number = 366 * MS_PER_DAY;
+
+/** Calendar days walked beyond the local date of `from`, safely past the horizon. */
+const WALK_DAYS = 368;
+
+/** Adds an interval to a sorted buffer, joining all that it overlaps or touches. */
+function merge(buffer: Interval[], { start, end }: Interval): void {
+  let first = 0;
+  while ((buffer[first]?.end ?? Infinity) < start) first++;
+  let after = first;
+  let joinedStart = start;
+  let joinedEnd = end;
+  for (let other = buffer[after]; other && other.start <= end; other = buffer[++after]) {
+    joinedStart = Math.min(joinedStart, other.start);
+    joinedEnd = Math.max(joinedEnd, other.end);
+  }
+  buffer.splice(first, after - first, { start: joinedStart, end: joinedEnd });
+}
+
+/** Merges the intervals that start on a day into the buffer. */
+function addDay(buffer: Interval[], schedule: CompiledSchedule, day: number): void {
+  const { timeZone } = schedule;
+  for (const range of schedule.rangesOn(day).ranges) {
+    const start = toEpoch(day, range.start, timeZone);
+    const end = toEpoch(day + Math.floor(range.end / 1440), range.end % 1440, timeZone);
+    // A clock-change gap can swallow a range.
+    if (start < end) merge(buffer, { start, end });
+  }
+}
+
+/**
+ * Whole merged intervals, lazily: those ending after `from` in ascending order, or with `-1` those
+ * starting before it in descending order. The last one may be cut off beyond `HORIZON_MS`.
+ */
+export function* openIntervals(
+  schedule: CompiledSchedule,
+  from: number,
+  direction: 1 | -1 = 1,
+): Generator<Interval> {
+  const forward = direction === 1;
+  const { timeZone } = schedule;
+  const local = toLocal(from, timeZone);
+  const today = dayNumber(local.year, local.month, local.day);
+  // Forward starts early, for ranges that run past midnight or were moved by a skipped day.
+  const firstDay = forward ? today - 2 : today;
+  const lastDay = today + direction * WALK_DAYS;
+  const buffer: Interval[] = [];
+  const wanted = ({ start, end }: Interval): boolean => (forward ? end > from : start < from);
+
+  for (let day = firstDay; day !== lastDay + direction; day += direction) {
+    addDay(buffer, schedule, day);
+    if (buffer.length === 0) continue;
+    // No day still to come can reach an interval that lies wholly on this side of the bound.
+    const bound = toEpoch(forward ? day + 1 : day + 2, 0, timeZone);
+    let next = buffer[forward ? 0 : buffer.length - 1];
+    while (next && (forward ? next.end < bound : next.start > bound)) {
+      if (forward) buffer.shift();
+      else buffer.pop();
+      if (wanted(next)) yield next;
+      next = buffer[forward ? 0 : buffer.length - 1];
+    }
+  }
+
+  if (!forward) buffer.reverse();
+  yield* buffer.filter(wanted);
+}
