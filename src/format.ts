@@ -36,27 +36,47 @@ const WEEK: readonly Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun
 const onFirstDate = (time: string): number =>
   Date.UTC(1970, 0, 1, Number(time.slice(0, 2)) % 24, Number(time.slice(3)));
 
+/** Twelve hours after `onFirstDate("00:00")`, which is 0: noon of that date. */
+const NOON = 43_200_000;
+
 /** A day of the Monday-first week that began on 2024-01-01, in UTC; 7 and up is the next week. */
 const onSampleDay = (index: number): number => Date.UTC(2024, 0, 1 + index);
 
 /** The range writer of one locale. */
 function rangeWriter(locale: FormatOptions["locale"]): (range: DisplayRange) => string {
   const locales = locale as string | string[] | undefined;
-  const options = { hour: "numeric", minute: "2-digit", timeZone: "UTC" } as const;
-  const times = new Intl.DateTimeFormat(locales, options);
+  const times = new Intl.DateTimeFormat(locales, {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "UTC",
+  });
 
-  /** Both times written one by one, around the separator the locale puts inside a range. */
+  /** One time as the locale writes it inside a range, taken from a range 12 hours wide. */
+  const inRange = (time: number): string => {
+    const morning = time < NOON;
+    const parts = morning
+      ? times.formatRangeToParts(time, time + NOON)
+      : times.formatRangeToParts(time - NOON, time);
+    const side = morning ? "startRange" : "endRange";
+    return parts
+      .filter((part) => part.source === side)
+      .map((part) => part.value)
+      .join("");
+  };
+
+  /**
+   * A range built by hand: what the locale puts around and between the two times of a sample
+   * range, with each of the sample's times replaced. Every pair asked of `Intl` is in order.
+   */
   const apart = (start: number, end: number): string => {
-    const sample = times.formatRangeToParts(onFirstDate("09:00"), onFirstDate("18:00"));
-    const last = sample.map((part) => part.source).lastIndexOf("startRange");
-    const next = sample.findIndex((part) => part.source === "endRange");
-    const separator = sample.slice(last + 1, next).map((part) => part.value);
-    // Some locales pad the hour in a range but not in a single time: follow the range.
-    const padded = sample.find((part) => part.type === "hour")?.value.length === 2;
-    const single = padded
-      ? new Intl.DateTimeFormat(locales, { ...options, hour: "2-digit" })
-      : times;
-    return [single.format(start), ...separator, single.format(end)].join("");
+    const sample = times.formatRangeToParts(onFirstDate("09:00"), onFirstDate("21:00"));
+    return sample
+      .map((part, index) => {
+        if (part.source === "shared") return part.value;
+        if (part.source === sample[index - 1]?.source) return "";
+        return inRange(part.source === "startRange" ? start : end);
+      })
+      .join("");
   };
 
   return (range) => {

@@ -48,23 +48,37 @@ describe("formatHours", () => {
     expect(formatHours(r("09:00", "18:00"))).toBe(formatHours(r("09:00", "18:00"), { locale }));
   });
 
-  it("writes both times of a 24-hour range that does not start at midnight", () => {
-    expect(n(formatHours(r("09:00", "09:00", true), { locale: "en-US" }))).toBe(
-      "9:00 AM – 9:00 AM",
-    );
+  it.each([
+    ["en-US", "09:00", "9:00 AM – 9:00 AM"],
+    ["sv-SE", "09:00", "09:00–09:00"],
+    ["ja-JP", "09:00", "9時00分～9時00分"],
+    ["bg-BG", "09:00", "9:00 ч. – 9:00 ч."],
+    ["de-DE", "09:00", "09:00–09:00 Uhr"],
+    ["en-US", "18:00", "6:00 PM – 6:00 PM"],
+    ["ja-JP", "18:00", "18時00分～18時00分"],
+    ["en-US", "12:00", "12:00 PM – 12:00 PM"],
+    ["en-US", "00:00", "12:00 AM – 12:00 AM"],
+  ])("writes both times of a 24-hour range in %s from %s", (locale, time, expected) => {
+    expect(n(formatHours(r(time, time, true), { locale }))).toBe(expected);
   });
 
-  it("pads the hour of such a range as the locale pads other ranges", () => {
-    expect(n(formatHours(r("09:00", "09:00", true), { locale: "sv-SE" }))).toBe("09:00–09:00");
-  });
+  it.each(["en-US", "sv-SE", "ja-JP", "bg-BG", "de-DE", "ko-KR"])(
+    "writes a range into the next day as %s does when the engine refuses it",
+    (locale) => {
+      const range = r("18:00", "02:00", true);
+      const native = formatHours(range, { locale });
+      const spy = refuseReversedRanges();
+      expect(formatHours(range, { locale })).toBe(native);
+      expect(spy).toHaveBeenCalled();
+    },
+  );
 
   it.each([
-    ["en-US", "6:00 PM – 2:00 AM"],
-    ["sv-SE", "18:00–02:00"],
-  ])("still writes a range into the next day in %s when the engine refuses it", (locale, text) => {
-    const spy = refuseReversedRanges();
-    expect(n(formatHours(r("18:00", "02:00", true), { locale }))).toBe(text);
-    expect(spy).toHaveBeenCalled();
+    ["en-US", "6:00 PM – 12:00 AM"],
+    ["sv-SE", "18:00–00:00"],
+  ])("writes a refused range that ends at 24:00 in %s", (locale, expected) => {
+    refuseReversedRanges();
+    expect(n(formatHours(r("18:00", "24:00"), { locale }))).toBe(expected);
   });
 
   it("does not hide other errors of the engine", () => {
