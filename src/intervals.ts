@@ -41,9 +41,37 @@ function addDay(buffer: Interval[], schedule: CompiledSchedule, day: number): vo
 }
 
 /**
+ * Adds the days beyond the near edge of the walk that the interval at that edge continues into,
+ * going no further than `limit`.
+ */
+function extend(
+  buffer: Interval[],
+  schedule: CompiledSchedule,
+  firstDay: number,
+  limit: number,
+  direction: 1 | -1,
+): void {
+  let edge = buffer[direction === 1 ? 0 : buffer.length - 1];
+  // Two quiet days settle it: a range reaches into one more day, and a skipped date can add one.
+  let quiet = 0;
+  let day = firstDay - direction;
+  while (edge && quiet < 2 && (day - limit) * direction >= 0) {
+    addDay(buffer, schedule, day);
+    const { start, end }: Interval = edge;
+    const grown: Interval | undefined = buffer.find((i) => i.start <= start && i.end >= end);
+    quiet = grown === edge ? quiet + 1 : 0;
+    edge = grown;
+    day -= direction;
+  }
+}
+
+/**
  * Whole merged intervals, lazily: those ending after `from` in ascending order, or with `-1` those
- * starting before it in descending order. The last one may be cut off beyond `HORIZON_MS`.
- * Days walked from `from`'s date d: d-2 to d+368, or d+1 (a fall back can begin it early) to d-368.
+ * starting before it in descending order. A boundary within `HORIZON_MS` of `from` is always the
+ * real one; where a place stays open longer than that, on either side, the boundary given is some
+ * moment further than `HORIZON_MS` away.
+ * Days walked from `from`'s date d: d-2 to d+368, or d+1 (a fall back can begin it early) to d-368,
+ * and further back from the first day while the interval there continues (368 days from d at most).
  */
 export function* openIntervals(
   schedule: CompiledSchedule,
@@ -61,8 +89,14 @@ export function* openIntervals(
   const buffer: Interval[] = [];
   const wanted = ({ start, end }: Interval): boolean => (forward ? end > from : start < from);
 
-  for (let day = firstDay; day !== lastDay + direction; day += direction) {
+  // The days up to `from` come first, to find the interval at the near edge and complete it.
+  for (let day = firstDay; day !== today + direction; day += direction) {
     addDay(buffer, schedule, day);
+  }
+  extend(buffer, schedule, firstDay, today - direction * WALK_DAYS, direction);
+
+  for (let day = firstDay; day !== lastDay + direction; day += direction) {
+    if ((day - today) * direction > 0) addDay(buffer, schedule, day);
     if (buffer.length === 0) continue;
     // No day still to come can reach an interval that lies wholly on this side of the bound.
     const bound = toEpoch(forward ? day + 1 : day + 2, 0, timeZone);

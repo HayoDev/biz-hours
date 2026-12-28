@@ -71,6 +71,7 @@ describe("openIntervals forward", () => {
     expect(all).toHaveLength(1);
     const [start, end] = all[0] as [number, number];
     expect(start).toBeLessThanOrEqual(from);
+    expect(from - start).toBeGreaterThan(HORIZON_MS);
     expect(end - from).toBeGreaterThan(HORIZON_MS);
   });
 
@@ -118,6 +119,13 @@ describe("openIntervals forward", () => {
     ]);
   });
 
+  it("keeps the real start of an interval that began before the walk", () => {
+    const long = schedule({ thu: allDay, fri: allDay, sat: allDay, sun: allDay });
+    expect(take(openIntervals(long, ms("2027-01-10T12:00+01:00")), 1)).toEqual([
+      [ms("2027-01-06T23:00Z"), ms("2027-01-10T23:00Z")],
+    ]);
+  });
+
   it("reads only the first days to yield the first interval", () => {
     const rangesOn = vi.fn(shop.rangesOn);
     openIntervals({ ...shop, rangesOn }, ms("2027-01-04T09:00+01:00")).next();
@@ -152,6 +160,7 @@ describe("openIntervals backward", () => {
     expect(all).toHaveLength(1);
     const [start, end] = all[0] as [number, number];
     expect(end).toBeGreaterThanOrEqual(from);
+    expect(end - from).toBeGreaterThan(HORIZON_MS);
     expect(from - start).toBeGreaterThan(HORIZON_MS);
   });
 
@@ -186,6 +195,22 @@ describe("openIntervals backward", () => {
     expect(take(openIntervals(night, from, -1), 1)).toEqual([sunday]);
     // Forward agrees: the same interval, so the place is open at `from`.
     expect(take(openIntervals(night, from), 1)).toEqual([sunday]);
+  });
+
+  it("keeps the real end of an interval that runs on past the walk", () => {
+    const long = schedule({ mon: allDay, tue: allDay, wed: allDay, thu: allDay, fri: allDay });
+    expect(take(openIntervals(long, ms("2027-01-04T12:00+01:00"), -1), 1)).toEqual([
+      [ms("2027-01-03T23:00Z"), ms("2027-01-08T23:00Z")],
+    ]);
+  });
+
+  // Apia skipped Friday 30 December 2011. Thursday 12:00 (22:00Z, UTC-10) runs to 02:00, which
+  // became Saturday 02:00 (UTC+14); Saturday 00:00-23:59 overlaps it and ends at 09:59Z.
+  it("keeps the real end beside a skipped day", () => {
+    const long = schedule({ thu: ["12:00-02:00"], sat: ["00:00-23:59"] }, "Pacific/Apia");
+    expect(take(openIntervals(long, ms("2011-12-30T02:13Z"), -1), 1)).toEqual([
+      [ms("2011-12-29T22:00Z"), ms("2011-12-31T09:59Z")],
+    ]);
   });
 
   it("reads only the first days to yield the first interval", () => {
