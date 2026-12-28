@@ -77,6 +77,42 @@ describe("readMoment", () => {
     expect(result.toZonedDateTimeISO).toHaveBeenCalledWith(STOCKHOLM);
   });
 
+  it("reads Date.now once when nothing is passed", () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(42);
+    try {
+      expect(readMoment(undefined, STOCKHOLM).ms).toBe(42);
+      expect(now).toHaveBeenCalledTimes(1);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it.each([1e16, -1e16, 1.8e18])("refuses %s, which no Date can hold", (bad) => {
+    expect(() => readMoment(bad, STOCKHOLM)).toThrow(TypeError);
+    expect(() => readMoment(bad, STOCKHOLM)).toThrow(
+      "Expected a Date, a number of epoch milliseconds, a Temporal.Instant or a Temporal.ZonedDateTime, but got a number outside the range of a Date.",
+    );
+  });
+
+  it("accepts the last millisecond a Date can hold", () => {
+    expect(readMoment(8.64e15, STOCKHOLM).ms).toBe(8.64e15);
+  });
+
+  describe.each(["Instant", "ZonedDateTime"])("a broken Temporal.%s", (kind) => {
+    it.each([
+      ["missing", {}],
+      ["NaN", { epochMilliseconds: Number.NaN }],
+      ["a string", { epochMilliseconds: "5" }],
+      ["out of range", { epochMilliseconds: 1e16 }],
+    ])("is refused when epochMilliseconds is %s", (_name, fields) => {
+      const bad = { [Symbol.toStringTag]: `Temporal.${kind}`, ...fields };
+      expect(() => readMoment(bad, STOCKHOLM)).toThrow(TypeError);
+      expect(() => readMoment(bad, STOCKHOLM)).toThrow(
+        `Expected a Date, a number of epoch milliseconds, a Temporal.Instant or a Temporal.ZonedDateTime, but got a Temporal.${kind} without a valid epochMilliseconds.`,
+      );
+    });
+  });
+
   // Review Focus 1: never a silent parse, never "now".
   it.each([
     ["2027-01-04T09:00", "a string"],
