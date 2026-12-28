@@ -36,18 +36,24 @@ Also set how pull requests are merged. Release notes are built from the commit o
 3. Set its default commit message to **Pull request title**.
 4. Untick **Allow merge commits** and **Allow rebase merging**.
 
-## 3. Push `main`
+## 3. Push and open the first pull request
 
-Run this in your local copy. If your work is on another branch, merge it into `main` first.
+Changes reach `main` only through pull requests, so CI checks every one. Do not merge `release-1` into `main` on your machine.
+
+Run this in your local copy. `main` holds only the first commit. The work is on `release-1`.
 
 ```sh
-git switch main
-git merge --ff-only release-1
 git remote add origin git@github.com:HayoDev/biz-hours.git
 git push -u origin main
+git push -u origin release-1
+gh pr create --repo HayoDev/biz-hours --base main --head release-1 \
+  --title "feat: opening hours queries, formatting and schema.org conversion" \
+  --body "First version of the package."
 ```
 
-Open the **Actions** tab. Wait for **CI** and **Release** to finish.
+1. Open the pull request. Wait for **CI** to pass.
+2. Click **Squash and merge**. Check that the commit message is the pull request title.
+3. Open the **Actions** tab. Wait for **CI** and **Release** to finish on `main`.
 
 The **Release** run opens a pull request named like `chore(main): release 0.1.0`. Do not merge it yet.
 
