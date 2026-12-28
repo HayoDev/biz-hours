@@ -324,12 +324,14 @@ describe("fromSchemaOrg", () => {
 
   it("does not throw however many issues validate finds", () => {
     const first = dayNumber(2027, 1, 1);
-    const specs = Array.from({ length: 600 }, (_, i) => ({
+    // Long enough that spreading the issues into a call would overflow the stack.
+    const count = 200_000;
+    const specs = Array.from({ length: count }, (_, i) => ({
       validFrom: formatDate(first + i),
-      validThrough: formatDate(first + i + 600),
+      validThrough: formatDate(first + i + count),
     }));
     const result = readBack(specs);
-    expect(result.ok ? 0 : result.issues.length).toBe(599); // one for every span but the first
+    expect(result.ok ? 0 : result.issues.length).toBe(count - 1); // one for every span but the first
   });
 
   it("counts a day named more than once in an entry once", () => {
