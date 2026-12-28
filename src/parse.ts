@@ -111,6 +111,7 @@ function readList(list: readonly unknown[], path: string, issues: Issue[]): Minu
   return merged;
 }
 
+/** The ranges of a week, Monday first; problems are added to `issues`. */
 function readWeek(week: Record<string, unknown>, path: string, issues: Issue[]): Week {
   const days: MinuteRange[][] = WEEKDAYS.map(() => []);
   for (const name of Object.keys(week)) {
@@ -150,6 +151,7 @@ function partlyOverlap(a: Span, b: Span): boolean {
   return !aHoldsB && !bHoldsA;
 }
 
+/** The exceptions, split into single dates and spans; problems are added to `issues`. */
 function readExceptions(
   exceptions: Record<string, unknown>,
   issues: Issue[],
@@ -190,6 +192,7 @@ function readExceptions(
   return { dates, spans };
 }
 
+/** The queryable schedule over the compiled tables. */
 function toSchedule(
   timeZone: string,
   week: Week,

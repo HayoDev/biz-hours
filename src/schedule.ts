@@ -1,4 +1,5 @@
-// The public object: moment queries over the interval walk, and display data from the tables.
+// The public object. `isOpen` reads the days around the moment, the `next*` queries use the interval
+// walk, and display data comes from the tables.
 import { dayNumber, formatDate, parseDate, WEEKDAYS } from "./calendar";
 import { HORIZON_MS, isOpenAt, openIntervals } from "./intervals";
 import { readMoment, temporalKind } from "./moment";

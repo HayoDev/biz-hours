@@ -5,7 +5,7 @@ schedule written as plain JSON. It handles three things that are easy to get wro
 hours are read in the place's own zone, wherever the code runs. Hours past midnight:
 `"18:00-02:00"` ends the next day. Clock changes: opening and closing times follow the clock on the
 wall. It has no runtime dependencies, ships as ESM and CommonJS with type definitions, and runs on
-Node 20 or later.
+Node 20 or later and in current browsers.
 
 ## Install
 
@@ -66,7 +66,10 @@ const open = openingHours(definition).isOpen(sundayNight); // → true, from Sat
 - An exception does not cut a range that started the evening before.
 - A single date wins over any span. A span inside another span wins over the outer one. Spans that
   only partly overlap are refused.
-- Overlapping or touching ranges on the same day are merged.
+- Overlapping or touching ranges on the same day are merged. This happens on the wall clock, before
+  clock changes are applied.
+- `isOpen` and the `next*` queries also join periods that touch at midnight: Saturday `18:00-24:00`
+  and Sunday `00:00-02:00` close on Sunday at 02:00. `on` and `week` keep each day's ranges apart.
 - Unknown properties and unknown day names are refused.
 - Moments are supported in the years 101 to 9999. A moment outside that range is not supported.
 
@@ -285,6 +288,9 @@ const table = formatWeek(bikeShop.week(), {
 //   Saturday: 10:00–14:00
 //   Sunday: Closed
 ```
+
+`Intl` may write thin or narrow spaces inside labels, so do not compare a label with text typed
+with ordinary spaces.
 
 Rows start on Monday unless you set `weekStart`, and do not wrap around. `week({ on: date })` gives
 the week in force on that date, which is the season's week inside a season. Exceptions given as a
