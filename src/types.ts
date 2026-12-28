@@ -159,3 +159,49 @@ export type MomentInput = Date | number | InstantLike | ZonedDateTimeLike;
  * const next: Mirror<1800000000000> = 1800003600000;
  */
 export type Mirror<T> = T extends number ? number : T;
+
+/**
+ * The next time a place opens or closes, and which of the two it is.
+ *
+ * @example
+ * import type { Change } from "biz-hours";
+ *
+ * const change: Change<Date> = { type: "closes", at: new Date("2027-01-04T17:00Z") };
+ */
+export interface Change<M> {
+  /** What happens then. */
+  type: "opens" | "closes";
+  /** When it happens. */
+  at: M;
+}
+
+/**
+ * The opening hours of one place, as returned by `openingHours`. Each query takes a moment, or
+ * nothing for now, and answers with moments of the same kind (a `Date` for now). A place is open at
+ * its opening moment and closed at its closing moment. A change more than 366 days ahead is `null`.
+ *
+ * @example
+ * import { type OpeningHours, openingHours } from "biz-hours";
+ *
+ * const bikeShop: OpeningHours = openingHours({
+ *   timeZone: "Europe/Stockholm",
+ *   week: { mon: ["09:00-18:00"] },
+ * });
+ * const change = bikeShop.nextChange(new Date("2027-01-04T10:00+01:00"));
+ * console.log(change?.type, change?.at.toISOString()); // "closes" "2027-01-04T17:00:00.000Z"
+ */
+export interface OpeningHours {
+  /** The time zone of the place. */
+  readonly timeZone: string;
+  /** Whether the place is open at a moment. */
+  isOpen(at?: MomentInput): boolean;
+  /** The next opening or closing after a moment. */
+  nextChange(): Change<Date> | null;
+  nextChange<T extends MomentInput>(at: T): Change<Mirror<T>> | null;
+  /** The next opening strictly after a moment, skipping a period that is already running. */
+  nextOpen(): Date | null;
+  nextOpen<T extends MomentInput>(at: T): Mirror<T> | null;
+  /** The end of the current period, or of the next one while the place is closed. */
+  nextClose(): Date | null;
+  nextClose<T extends MomentInput>(at: T): Mirror<T> | null;
+}
