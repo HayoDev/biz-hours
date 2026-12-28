@@ -83,20 +83,16 @@ function rangeWriter(locale: FormatOptions["locale"]): (range: DisplayRange) => 
     // Both on one date: with two dates `formatRange` writes the dates too.
     const start = onFirstDate(range.start);
     const end = onFirstDate(range.end);
-    // `formatRange` writes two equal times as one.
-    if (start === end) return apart(start, end);
-    try {
-      return times.formatRange(start, end);
-    } catch (error) {
-      // Some engines refuse an end before the start, which a range into the next day has.
-      if (!(error instanceof RangeError)) throw error;
-      return apart(start, end);
-    }
+    // For an end at or before the start, which `24:00` is here too, `formatRange` misleads: it
+    // writes equal times as one, and drops the first AM or PM when both times fall in one half of
+    // the day, as in `10:00 – 2:00 AM`. Some engines refuse an end before the start altogether.
+    return end <= start ? apart(start, end) : times.formatRange(start, end);
   };
 }
 
 /**
- * One opening period in a locale's own form. A period into the next day shows its two times only.
+ * One opening period in a locale's own form. A period into the next day shows its two times, each
+ * with its AM or PM where the locale has them, and no dates.
  *
  * @example
  * import { formatHours } from "biz-hours/format";

@@ -9,17 +9,11 @@ const r = (start: string, end: string, endsNextDay = false) => ({ start, end, en
 const EN = { locale: "en-US", closed: "Closed", allDay: "Open 24 hours" };
 const SV = { locale: "sv-SE", closed: "Stängt", allDay: "Dygnet runt" };
 
-/** Makes `formatRange` refuse an end before the start, as some engines do. */
-const refuseReversedRanges = () => {
-  const native = Intl.DateTimeFormat.prototype.formatRange;
-  return vi.spyOn(Intl.DateTimeFormat.prototype, "formatRange").mockImplementation(function (
-    this: Intl.DateTimeFormat,
-    start,
-    end,
-  ) {
-    if (Number(end) < Number(start)) throw new RangeError("end is before start");
-    return native.call(this, start, end);
-  });
+/** What the locale's own `formatRange` writes for two times on one date. */
+const nativeRange = (locale: string, start: string, end: string): string => {
+  const at = (time: string) => Date.parse(`1970-01-01T${time}Z`);
+  const options = { hour: "numeric", minute: "2-digit", timeZone: "UTC" } as const;
+  return new Intl.DateTimeFormat(locale, options).formatRange(at(start), at(end));
 };
 
 afterEach(() => {
@@ -62,30 +56,51 @@ describe("formatHours", () => {
     expect(n(formatHours(r(time, time, true), { locale }))).toBe(expected);
   });
 
+  it.each([
+    ["en-US", "10:00", "02:00", "10:00 AM – 2:00 AM"],
+    ["en-US", "09:00", "24:00", "9:00 AM – 12:00 AM"],
+    ["en-US", "23:00", "13:00", "11:00 PM – 1:00 PM"],
+    ["en-US", "11:00", "00:30", "11:00 AM – 12:30 AM"],
+    ["es-MX", "10:00", "02:00", "10:00 a.m. – 2:00 a.m."],
+    ["es-MX", "09:00", "24:00", "9:00 a.m. – 12:00 a.m."],
+    ["es-MX", "23:00", "13:00", "11:00 p.m. – 1:00 p.m."],
+    ["es-MX", "11:00", "00:30", "11:00 a.m. – 12:30 a.m."],
+    ["sv-SE", "18:00", "24:00", "18:00–00:00"],
+  ])("keeps both day periods in %s from %s to %s", (locale, start, end, expected) => {
+    expect(n(formatHours(r(start, end, end !== "24:00"), { locale }))).toBe(expected);
+  });
+
   it.each(["en-US", "sv-SE", "ja-JP", "bg-BG", "de-DE", "ko-KR"])(
-    "writes a range into the next day as %s does when the engine refuses it",
+    "writes a range from one half of the day into the next as %s does",
     (locale) => {
-      const range = r("18:00", "02:00", true);
-      const native = formatHours(range, { locale });
-      const spy = refuseReversedRanges();
-      expect(formatHours(range, { locale })).toBe(native);
-      expect(spy).toHaveBeenCalled();
+      expect(formatHours(r("18:00", "02:00", true), { locale })).toBe(
+        nativeRange(locale, "18:00", "02:00"),
+      );
     },
   );
 
-  it.each([
-    ["en-US", "6:00 PM – 12:00 AM"],
-    ["sv-SE", "18:00–00:00"],
-  ])("writes a refused range that ends at 24:00 in %s", (locale, expected) => {
-    refuseReversedRanges();
-    expect(n(formatHours(r("18:00", "24:00"), { locale }))).toBe(expected);
-  });
+  it("never asks the engine for a range that ends before it starts, which some refuse", () => {
+    const spies = [
+      vi.spyOn(Intl.DateTimeFormat.prototype, "formatRange"),
+      vi.spyOn(Intl.DateTimeFormat.prototype, "formatRangeToParts"),
+    ];
+    for (const [start, end] of [
+      ["18:00", "02:00"],
+      ["10:00", "02:00"],
+      ["23:00", "13:00"],
+      ["09:00", "09:00"],
+      ["18:00", "24:00"],
+    ] as const) {
+      formatHours(r(start, end, end !== "24:00"), { locale: "en-US" });
+    }
+    // The days of this row run from Sunday on into the next week.
+    formatWeek([{ days: ["sun", "mon", "tue"], ranges: [] }], EN);
 
-  it("does not hide other errors of the engine", () => {
-    vi.spyOn(Intl.DateTimeFormat.prototype, "formatRange").mockImplementation(() => {
-      throw new TypeError("broken engine");
-    });
-    expect(() => formatHours(r("09:00", "18:00"), { locale: "en-US" })).toThrow("broken engine");
+    const calls = spies.flatMap((spy) => spy.mock.calls);
+    expect(calls.length).toBeGreaterThan(0);
+    for (const [start, end] of calls) {
+      expect(Number(end)).toBeGreaterThanOrEqual(Number(start));
+    }
   });
 });
 
@@ -113,7 +128,6 @@ describe("formatWeek", () => {
 
   it("labels a row that runs from Sunday into the week", () => {
     const row = { days: ["sun" as const, "mon" as const, "tue" as const], ranges: [] };
-    refuseReversedRanges();
     expect(n(formatWeek([row], EN)[0]?.days ?? "")).toBe("Sunday – Tuesday");
   });
 
@@ -123,4 +137,16 @@ describe("formatWeek", () => {
     const fromNine = formatWeek([{ days: ["mon"], ranges: [r("09:00", "09:00", true)] }], EN);
     expect(n(fromNine[0]?.hours ?? "")).toBe("9:00 AM – 9:00 AM");
   });
+
+  it.each([
+    [[r("00:00", "12:00")], "12:00 AM – 12:00 PM"],
+    [[r("18:00", "24:00")], "6:00 PM – 12:00 AM"],
+    [[r("00:00", "24:00"), r("09:00", "10:00")], "12:00 AM – 12:00 AM, 9:00 – 10:00 AM"],
+  ])(
+    "writes the times of a row that is not one period from midnight to midnight",
+    (ranges, text) => {
+      const [row] = formatWeek([{ days: ["mon"], ranges }], EN);
+      expect(n(row?.hours ?? "")).toBe(text);
+    },
+  );
 });
