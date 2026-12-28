@@ -1,5 +1,6 @@
 // Validates a schedule definition and compiles it to minute ranges and an exception lookup.
 import { parseDate, WEEKDAYS, weekdayIndex } from "./calendar";
+import { isValidTimeZone } from "./timezone";
 import type { Issue } from "./types";
 
 /** Minutes from 00:00 of the day the range starts on: 0 <= start < 1440 and start < end. */
@@ -86,17 +87,6 @@ export function parseRange(s: unknown): MinuteRange | null {
 /** Whether a value is a plain object, not an array, `null`, `Map` or `Date`. */
 function isObject(value: unknown): value is Record<string, unknown> {
   return Object.prototype.toString.call(value) === "[object Object]";
-}
-
-/** Whether the runtime knows a zone by this name. Offsets are refused: not every runtime has them. */
-function isValidTimeZone(zone: string): boolean {
-  if (zone === "" || zone.startsWith("+") || zone.startsWith("-")) return false;
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: zone });
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /** The ranges of one day, sorted, with overlapping and touching ones merged. */
