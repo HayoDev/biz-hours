@@ -1,5 +1,5 @@
 // The public object: moment queries over the interval walk.
-import { HORIZON_MS, openIntervals } from "./intervals";
+import { HORIZON_MS, isOpenAt, openIntervals } from "./intervals";
 import { readMoment } from "./moment";
 import { compile } from "./parse";
 import type { Change, MomentInput, OpeningHours, ScheduleDefinition } from "./types";
@@ -21,6 +21,10 @@ export function openingHours(def: ScheduleDefinition): OpeningHours {
   const schedule = compile(def);
   const { timeZone } = schedule;
 
+  // No query returns a boundary at or before `from`, so none needs the near side of the first
+  // interval.
+  const ahead = (from: number) => openIntervals(schedule, from, 1, false);
+
   /** Whether a boundary is near enough to `from` to be an answer. */
   const near = (boundary: number, from: number): boolean => boundary - from <= HORIZON_MS;
 
@@ -33,14 +37,13 @@ export function openingHours(def: ScheduleDefinition): OpeningHours {
 
   function isOpen(at?: MomentInput): boolean {
     const { ms } = readMoment(at, timeZone);
-    const [current] = openIntervals(schedule, ms);
-    return current !== undefined && current.start <= ms;
+    return isOpenAt(schedule, ms);
   }
 
   function nextChange(at?: MomentInput): Change<unknown> | null {
     const { ms, wrap } = readMoment(at, timeZone);
     // The place is open in this interval, or it is the next one to open.
-    const [first] = openIntervals(schedule, ms);
+    const [first] = ahead(ms);
     if (!first) return null;
     const open = first.start <= ms;
     const boundary = open ? first.end : first.start;
@@ -50,7 +53,7 @@ export function openingHours(def: ScheduleDefinition): OpeningHours {
 
   function nextOpen(at?: MomentInput): unknown {
     return answer(at, (from) => {
-      for (const { start } of openIntervals(schedule, from)) {
+      for (const { start } of ahead(from)) {
         if (start > from) return start;
       }
       return undefined;
@@ -59,7 +62,7 @@ export function openingHours(def: ScheduleDefinition): OpeningHours {
 
   function nextClose(at?: MomentInput): unknown {
     return answer(at, (from) => {
-      const [first] = openIntervals(schedule, from);
+      const [first] = ahead(from);
       return first?.end;
     });
   }

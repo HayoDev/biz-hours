@@ -161,4 +161,32 @@ describe("openingHours", () => {
   it("refuses a moment given as a string", () => {
     expect(() => hours.isOpen("2027-01-04" as unknown as Date)).toThrow(TypeError);
   });
+
+  // Cost is counted in Intl calls, the expensive part, so that the guard does not depend on speed.
+  it("stays cheap for a place open around the clock", () => {
+    const allDay = ["00:00-24:00"] as const;
+    const week = {
+      mon: allDay,
+      tue: allDay,
+      wed: allDay,
+      thu: allDay,
+      fri: allDay,
+      sat: allDay,
+      sun: allDay,
+    };
+    const always = openingHours({ timeZone: STOCKHOLM, week });
+    const from = ms("2027-01-04T10:00+01:00");
+    const calls = vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts");
+    const count = (query: () => unknown): number => {
+      calls.mockClear();
+      query();
+      return calls.mock.calls.length;
+    };
+    expect(count(() => always.isOpen(from))).toBeGreaterThan(0);
+    expect(count(() => always.isOpen(from))).toBeLessThan(60);
+    expect(count(() => always.nextOpen(from))).toBeLessThan(2000);
+    expect(count(() => always.nextClose(from))).toBeLessThan(2000);
+    expect(count(() => always.nextChange(from))).toBeLessThan(2000);
+    calls.mockRestore();
+  });
 });

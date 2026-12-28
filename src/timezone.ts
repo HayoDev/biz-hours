@@ -72,7 +72,9 @@ export function toEpoch(day: number, minute: number, zone: string): number {
   // A day either side of the guess lies on either side of any clock change that matters.
   const before = guess - offsetAt(guess - MS_PER_DAY, zone);
   const after = guess - offsetAt(guess + MS_PER_DAY, zone);
-  const real = [before, after].filter((candidate) => wallAsUtc(candidate, zone) === guess);
+  // With no clock change nearby the two are the same moment, checked once.
+  const candidates = before === after ? [before] : [before, after];
+  const real = candidates.filter((candidate) => wallAsUtc(candidate, zone) === guess);
   // Neither is real in a gap, and the offset from the day before is the one that moves forward.
   return real.length > 0 ? Math.min(...real) : before;
 }
