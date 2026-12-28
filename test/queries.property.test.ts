@@ -7,12 +7,7 @@ import { compile } from "../src/parse";
 import { openingHours } from "../src/schedule";
 import type { ScheduleDefinition, WeekHours } from "../src/types";
 import { SEASONAL, SHOP, STOCKHOLM } from "./fixtures";
-
-declare const process: { env: { FC_RUNS?: string } };
-
-/** How many times each property runs. */
-const RUNS = Number(process.env.FC_RUNS ?? 500);
-const TIMEOUT = 60_000 + RUNS * 100;
+import { RUNS, readRuns, TIMEOUT } from "./generators";
 
 const ALL_DAY = ["00:00-24:00"] as const;
 const EVERY_DAY: WeekHours = {
@@ -128,5 +123,20 @@ describe.each(CASES)("%s", (_name, def, dates) => {
       );
     },
     TIMEOUT,
+  );
+});
+
+describe("the FC_RUNS override", () => {
+  it("is 500 when unset, else the positive integer given", () => {
+    expect(readRuns(undefined)).toBe(500);
+    expect(readRuns("1")).toBe(1);
+    expect(readRuns("5000")).toBe(5000);
+  });
+
+  it.each(["", " ", "0", "-1", "1.5", "1e3", "many"])(
+    "refuses %j, which would skew a run",
+    (value) => {
+      expect(() => readRuns(value)).toThrow("FC_RUNS must be a positive integer");
+    },
   );
 });

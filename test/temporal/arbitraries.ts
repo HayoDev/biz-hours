@@ -1,19 +1,7 @@
 // What the comparisons against Temporal generate. Temporal is read only while a property runs, so
 // that importing this file is harmless where there is none.
 import * as fc from "fast-check";
-
-export const ZONES = [
-  "Europe/Stockholm",
-  "America/New_York",
-  "America/Sao_Paulo",
-  "Australia/Lord_Howe",
-  "Asia/Kathmandu",
-  "Pacific/Apia",
-  "UTC",
-] as const;
-
-/** How many times each property runs. */
-export const RUNS: number = Number(process.env.FC_RUNS ?? 500);
+import { ZONES } from "../generators";
 
 const NEAR = 36 * 3_600_000;
 
