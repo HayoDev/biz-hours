@@ -35,10 +35,11 @@
     "test:tz": "TZ=Pacific/Auckland vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.src.json && tsc --noEmit -p test/temporal",
     "lint": "biome check .",
-    "check": "npm run lint && npm run typecheck && npm test && npm run test:tz && npm run build && npm run check:package && npm run check:types && npm run check:smoke && npm run size",
+    "check": "npm run lint && npm run typecheck && npm test && npm run test:tz && npm run build && npm run check:package && npm run check:types && npm run check:smoke && npm run check:docs && npm run size",
     "check:package": "publint && attw --pack . --profile node16",
     "check:types": "tsc -p test/consumer",
     "check:smoke": "node test/consumer/smoke.mjs && node test/consumer/smoke.cjs",
+    "check:docs": "REQUIRE_DIST=1 vitest run test/docs.test.ts",
     "size": "size-limit"
   },
   "devDependencies": {
