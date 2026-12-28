@@ -50,7 +50,7 @@ export class OpeningHoursError extends Error {
   readonly issues: readonly Issue[];
 
   constructor(issues: readonly Issue[]) {
-    const lines = issues.map(({ path, message }) => `\n- ${path}: ${message}`);
+    const lines = issues.map(({ path, message }) => `\n- ${path ? `${path}: ` : ""}${message}`);
     super(`Invalid opening hours:${lines.join("")}`);
     this.name = "OpeningHoursError";
     this.issues = issues;

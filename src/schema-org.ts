@@ -161,7 +161,7 @@ function readDays(value: unknown, path: string, issues: Issue[]): Weekday[] {
     if (day) {
       if (!days.includes(day)) days.push(day);
     } else if (typeof name === "string") {
-      issues.push({ path, message: `"${name}" is not a schema.org day of the week` });
+      issues.push({ path, message: `"${name}" is not a day from Monday to Sunday` });
     } else {
       // Not shown: serialising a deeply nested value overflows the stack.
       issues.push({ path, message: "dayOfWeek must be a day name or a list of day names" });

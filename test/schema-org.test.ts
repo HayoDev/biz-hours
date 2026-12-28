@@ -301,7 +301,7 @@ describe("fromSchemaOrg", () => {
     [["Monday", "mon"], "mon"],
   ])("reports the day %j", (dayOfWeek, shown) => {
     expect(readBack([{ ...monday, dayOfWeek }])).toEqual(
-      bad("[0].dayOfWeek", `"${shown}" is not a schema.org day of the week`),
+      bad("[0].dayOfWeek", `"${shown}" is not a day from Monday to Sunday`),
     );
   });
 

@@ -293,6 +293,18 @@ describe("validate issues", () => {
     expect(validate(exceptions(spans))).toHaveLength(499);
   });
 
+  it("writes an issue without a path as the message alone", () => {
+    let thrown: unknown;
+    try {
+      compile(null);
+    } catch (error) {
+      thrown = error;
+    }
+    expect((thrown as Error).message).toBe(
+      "Invalid opening hours:\n- definition must be an object",
+    );
+  });
+
   it("accepts nested spans and spans that only sit next to each other", () => {
     const nested = { "2027-07-01/2027-07-31": [], "2027-07-01/2027-07-10": [] };
     expect(validate(exceptions(nested))).toEqual([]);
