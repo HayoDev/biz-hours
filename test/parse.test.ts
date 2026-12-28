@@ -272,6 +272,27 @@ describe("validate issues", () => {
     one(exceptions({ [first]: [], [later]: [] }), at(later), `partly overlaps the span "${first}"`);
   });
 
+  it("reports each span once, naming the first span it overlaps", () => {
+    const first = "2027-07-01/2027-07-10";
+    const second = "2027-07-05/2027-07-15";
+    const third = "2027-07-08/2027-07-20";
+    const message = `partly overlaps the span "${first}"`;
+    expect(validate(exceptions({ [first]: [], [second]: [], [third]: [] }))).toEqual([
+      { path: at(second), message },
+      { path: at(third), message },
+    ]);
+  });
+
+  it("reports as many issues as there are overlapping spans, not pairs of them", () => {
+    const date = (day: number): string =>
+      new Date(Date.UTC(2027, 0, day)).toISOString().slice(0, 10);
+    // Each span starts a day after the one before and ends a day after it.
+    const spans = Object.fromEntries(
+      Array.from({ length: 500 }, (_, i) => [`${date(1 + i)}/${date(3 + i)}`, []]),
+    );
+    expect(validate(exceptions(spans))).toHaveLength(499);
+  });
+
   it("accepts nested spans and spans that only sit next to each other", () => {
     const nested = { "2027-07-01/2027-07-31": [], "2027-07-01/2027-07-10": [] };
     expect(validate(exceptions(nested))).toEqual([]);

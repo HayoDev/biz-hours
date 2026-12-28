@@ -329,7 +329,7 @@ describe("fromSchemaOrg", () => {
       validThrough: formatDate(first + i + 600),
     }));
     const result = readBack(specs);
-    expect(result.ok ? 0 : result.issues.length).toBe((600 * 599) / 2);
+    expect(result.ok ? 0 : result.issues.length).toBe(599); // one for every span but the first
   });
 
   it("counts a day named more than once in an entry once", () => {

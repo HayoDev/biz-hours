@@ -165,11 +165,9 @@ function readExceptions(
     if (typeof read === "string") {
       issues.push({ path, message: read });
     } else if (isSpan) {
-      for (const other of seen) {
-        if (partlyOverlap(other, read)) {
-          issues.push({ path, message: `partly overlaps the span "${other.key}"` });
-        }
-      }
+      // One is enough to fix it, and one per pair would grow with the square of the spans.
+      const other = seen.find((earlier) => partlyOverlap(earlier, read));
+      if (other) issues.push({ path, message: `partly overlaps the span "${other.key}"` });
       seen.push(read);
     }
 
