@@ -97,3 +97,65 @@ export interface Issue {
   /** What is wrong there. */
   message: string;
 }
+
+/**
+ * What the library needs of a `Temporal.Instant`, native or from a polyfill.
+ *
+ * @example
+ * import type { InstantLike } from "biz-hours";
+ *
+ * const at: InstantLike = Temporal.Now.instant();
+ */
+export interface InstantLike {
+  readonly epochMilliseconds: number;
+  toZonedDateTimeISO(timeZone: string): unknown;
+}
+
+/**
+ * What the library needs of a `Temporal.ZonedDateTime`, native or from a polyfill.
+ *
+ * @example
+ * import type { ZonedDateTimeLike } from "biz-hours";
+ *
+ * const at: ZonedDateTimeLike = Temporal.Now.zonedDateTimeISO("Europe/Stockholm");
+ */
+export interface ZonedDateTimeLike {
+  readonly epochMilliseconds: number;
+  readonly timeZoneId: string;
+  toInstant(): unknown;
+}
+
+/**
+ * What the library needs of a `Temporal.PlainDate`, native or from a polyfill.
+ *
+ * @example
+ * import type { PlainDateLike } from "biz-hours";
+ *
+ * const date: PlainDateLike = Temporal.PlainDate.from("2027-01-04");
+ */
+export interface PlainDateLike {
+  readonly year: number;
+  readonly month: number;
+  readonly day: number;
+  toString(options?: { calendarName?: "never" }): string;
+}
+
+/**
+ * A moment in time: a `Date`, a number of epoch milliseconds, or a Temporal value.
+ *
+ * @example
+ * import type { MomentInput } from "biz-hours";
+ *
+ * const at: MomentInput = new Date("2027-01-04T08:00Z");
+ */
+export type MomentInput = Date | number | InstantLike | ZonedDateTimeLike;
+
+/**
+ * The type a moment comes back as: the same kind as the one passed in.
+ *
+ * @example
+ * import type { Mirror } from "biz-hours";
+ *
+ * const next: Mirror<1800000000000> = 1800003600000;
+ */
+export type Mirror<T> = T extends number ? number : T;
