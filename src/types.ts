@@ -176,9 +176,79 @@ export interface Change<M> {
 }
 
 /**
- * The opening hours of one place, as returned by `openingHours`. Each query takes a moment, or
- * nothing for now, and answers with moments of the same kind (a `Date` for now). A place is open at
- * its opening moment and closed at its closing moment. A change more than 366 days ahead is `null`.
+ * One opening period as it is displayed, in 24-hour wall-clock time written `HH:MM`.
+ *
+ * @example
+ * import type { DisplayRange } from "biz-hours";
+ *
+ * const lateShift: DisplayRange = { start: "18:00", end: "02:00", endsNextDay: true };
+ * console.log(`${lateShift.start}-${lateShift.end}`); // "18:00-02:00"
+ */
+export interface DisplayRange {
+  /** When the period starts. */
+  start: string;
+  /** When it ends; `24:00` is the midnight that ends the day it starts on. */
+  end: string;
+  /** Whether it runs past midnight into the next day. */
+  endsNextDay: boolean;
+}
+
+/**
+ * The hours of one calendar date: the periods that start on it.
+ *
+ * @example
+ * import { type DayHours, openingHours } from "biz-hours";
+ *
+ * const bikeShop = openingHours({
+ *   timeZone: "Europe/Stockholm",
+ *   week: { mon: ["09:00-18:00"] },
+ * });
+ * const monday: DayHours = bikeShop.on("2027-01-04");
+ * console.log(monday.ranges); // [{ start: "09:00", end: "18:00", endsNextDay: false }]
+ */
+export interface DayHours {
+  /** The date, as `YYYY-MM-DD`. */
+  date: string;
+  /** The periods that start on the date, in order; empty when closed. */
+  ranges: DisplayRange[];
+  /** Whether a list-valued exception supplied the periods. */
+  exception: boolean;
+  /** The key of the span whose week supplied the periods, or `null`. */
+  season: string | null;
+}
+
+/**
+ * Consecutive days of a week that have the same hours.
+ *
+ * @example
+ * import type { WeekRow } from "biz-hours";
+ *
+ * const weekend: WeekRow = { days: ["sat", "sun"], ranges: [] };
+ * console.log(weekend.ranges.length === 0 ? "closed" : "open"); // "closed"
+ */
+export interface WeekRow {
+  /** The days of the row, in week order. */
+  days: Weekday[];
+  /** The periods that start on each of them; empty when closed. */
+  ranges: DisplayRange[];
+}
+
+/**
+ * A calendar date: a `YYYY-MM-DD` string, a `Temporal.PlainDate`, or a moment, which means its date
+ * in the schedule's time zone.
+ *
+ * @example
+ * import type { DateInput } from "biz-hours";
+ *
+ * const dates: DateInput[] = ["2027-01-04", new Date("2027-01-04T08:00Z")];
+ */
+export type DateInput = string | PlainDateLike | MomentInput;
+
+/**
+ * The opening hours of one place, as returned by `openingHours`. Each moment query takes a moment,
+ * or nothing for now, and answers with moments of the same kind (a `Date` for now). A place is open
+ * at its opening moment and closed at its closing moment. A change more than 366 days ahead is
+ * `null`. `on` and `week` give the hours to display.
  *
  * @example
  * import { type OpeningHours, openingHours } from "biz-hours";
@@ -204,4 +274,35 @@ export interface OpeningHours {
   /** The end of the current period, or of the next one while the place is closed. */
   nextClose(): Date | null;
   nextClose<T extends MomentInput>(at: T): Mirror<T> | null;
+  /**
+   * The hours of a date, or of today in the schedule's zone. The end of a period that started the
+   * evening before is not included. Throws `TypeError` for a value that names no date.
+   *
+   * @example
+   * import { openingHours } from "biz-hours";
+   *
+   * const bikeShop = openingHours({
+   *   timeZone: "Europe/Stockholm",
+   *   week: { mon: ["09:00-18:00"] },
+   *   exceptions: { "2027-12-24": ["09:00-13:00"] },
+   * });
+   * bikeShop.on("2027-12-24").exception; // true
+   */
+  on(date?: DateInput): DayHours;
+  /**
+   * The week, with consecutive days of equal hours in one row. Rows start at `weekStart` (`"mon"`
+   * if left out) and do not wrap around. It is the regular week, or with `on` the week in force on
+   * that date: the season's inside a season. Exceptions given as a list never show here.
+   *
+   * @example
+   * import { openingHours } from "biz-hours";
+   *
+   * const bikeShop = openingHours({
+   *   timeZone: "Europe/Stockholm",
+   *   week: { mon: ["09:00-18:00"], tue: ["09:00-18:00"] },
+   * });
+   * bikeShop.week({ weekStart: "mon" }).map((row) => row.days);
+   * // [["mon", "tue"], ["wed", "thu", "fri", "sat", "sun"]]
+   */
+  week(options?: { weekStart?: Weekday; on?: DateInput }): WeekRow[];
 }

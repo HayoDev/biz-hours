@@ -2,6 +2,9 @@ export { OpeningHoursError, validate } from "./parse";
 export { openingHours } from "./schedule";
 export type {
   Change,
+  DateInput,
+  DayHours,
+  DisplayRange,
   InstantLike,
   Issue,
   Mirror,
@@ -12,5 +15,6 @@ export type {
   ScheduleDefinition,
   Weekday,
   WeekHours,
+  WeekRow,
   ZonedDateTimeLike,
 } from "./types";

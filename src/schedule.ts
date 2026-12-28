@@ -1,8 +1,64 @@
-// The public object: moment queries over the interval walk.
+// The public object: moment queries over the interval walk, and display data from the tables.
+import { dayNumber, formatDate, parseDate, WEEKDAYS } from "./calendar";
 import { HORIZON_MS, isOpenAt, openIntervals } from "./intervals";
-import { readMoment } from "./moment";
-import { compile } from "./parse";
-import type { Change, MomentInput, OpeningHours, ScheduleDefinition } from "./types";
+import { readMoment, temporalKind } from "./moment";
+import { compile, type MinuteRange } from "./parse";
+import { toLocal } from "./timezone";
+import type {
+  Change,
+  DateInput,
+  DayHours,
+  DisplayRange,
+  MomentInput,
+  OpeningHours,
+  PlainDateLike,
+  ScheduleDefinition,
+  Weekday,
+  WeekRow,
+} from "./types";
+
+/** A minute of a day, 0 to 1440, as `HH:MM`. */
+function clock(minute: number): string {
+  const pad = (value: number): string => String(value).padStart(2, "0");
+  return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+}
+
+/** A compiled range as it is displayed; an end at midnight is `24:00` of the same day. */
+function display({ start, end }: MinuteRange): DisplayRange {
+  const endsNextDay = end > 1440;
+  return { start: clock(start), end: clock(endsNextDay ? end - 1440 : end), endsNextDay };
+}
+
+/** Whether two days have the same ranges. */
+function sameRanges(a: readonly MinuteRange[], b: readonly MinuteRange[]): boolean {
+  return a.length === b.length && a.every((r, i) => r.start === b[i]?.start && r.end === b[i]?.end);
+}
+
+/** The day number of a date written as `YYYY-MM-DD`; throws `TypeError` for any other text. */
+function dayOfText(text: string): number {
+  const day = parseDate(text);
+  if (day === null) throw new TypeError(`"${text}" is not a date in YYYY-MM-DD form`);
+  return day;
+}
+
+/** The day number a date argument means in a zone; `undefined` means today there. */
+function dayOf(date: unknown, timeZone: string): number {
+  if (typeof date === "string") return dayOfText(date);
+  if (temporalKind(date) === "PlainDate") {
+    return dayOfText((date as PlainDateLike).toString({ calendarName: "never" }));
+  }
+  let ms: number;
+  try {
+    ({ ms } = readMoment(date, timeZone));
+  } catch (error) {
+    const { message } = error as Error;
+    throw new TypeError(
+      `${message} For a date, pass a "YYYY-MM-DD" string or a Temporal.PlainDate.`,
+    );
+  }
+  const { year, month, day } = toLocal(ms, timeZone);
+  return dayNumber(year, month, day);
+}
 
 /**
  * Creates a schedule from a definition, which is copied: changing it later changes nothing here.
@@ -67,6 +123,36 @@ export function openingHours(def: ScheduleDefinition): OpeningHours {
     });
   }
 
+  function on(date?: DateInput): DayHours {
+    const day = dayOf(date, timeZone);
+    const { ranges, exception, season } = schedule.rangesOn(day);
+    return { date: formatDate(day), ranges: ranges.map(display), exception, season };
+  }
+
+  function week(options: { weekStart?: Weekday; on?: DateInput } = {}): WeekRow[] {
+    const { weekStart = "mon", on: date } = options;
+    const first = WEEKDAYS.indexOf(weekStart);
+    if (first < 0) {
+      throw new TypeError(
+        `"${weekStart}" is not a day; for weekStart use mon, tue, wed, thu, fri, sat or sun`,
+      );
+    }
+    // Without a date this is the regular week, and the clock is not read.
+    const pattern =
+      date === undefined ? schedule.week : schedule.weekOn(dayOf(date, timeZone)).week;
+    const rows: WeekRow[] = [];
+    let previous: readonly MinuteRange[] | undefined;
+    for (let i = 0; i < WEEKDAYS.length; i++) {
+      const index = (first + i) % WEEKDAYS.length;
+      const name = WEEKDAYS[index] as Weekday;
+      const ranges = pattern[index] ?? [];
+      if (previous && sameRanges(previous, ranges)) rows[rows.length - 1]?.days.push(name);
+      else rows.push({ days: [name], ranges: ranges.map(display) });
+      previous = ranges;
+    }
+    return rows;
+  }
+
   // The casts are for results typed by the input, which only the moment reader knows.
   return Object.freeze({
     timeZone,
@@ -74,5 +160,7 @@ export function openingHours(def: ScheduleDefinition): OpeningHours {
     nextChange: nextChange as OpeningHours["nextChange"],
     nextOpen: nextOpen as OpeningHours["nextOpen"],
     nextClose: nextClose as OpeningHours["nextClose"],
+    on,
+    week,
   });
 }
