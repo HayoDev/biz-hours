@@ -29,11 +29,12 @@ The release tool needs this.
 
 If the box is greyed out, turn it on in the organisation's Actions settings first.
 
-Also set how merges are named. Release notes are built from commit messages.
+Also set how pull requests are merged. Release notes are built from the commit on `main`, which should be the pull request title.
 
 1. Go to **Settings > General > Pull Requests**.
 2. Keep **Allow squash merging** ticked.
 3. Set its default commit message to **Pull request title**.
+4. Untick **Allow merge commits** and **Allow rebase merging**.
 
 ## 3. Push `main`
 
@@ -52,13 +53,13 @@ The **Release** run opens a pull request named like `chore(main): release 0.1.0`
 
 ## 4. Protect `main`
 
-1. Go to **Settings > Rules > Rulesets**.
-2. Click **New ruleset > New branch ruleset**.
-3. Name it `main`.
+1. Go to **Settings**. In the left sidebar, under **Code, planning, and automation**, click **Rulesets**, then **Rulesets**.
+2. Click **New ruleset**, then **New branch ruleset**.
+3. Under **Ruleset name**, type `main`.
 4. Set **Enforcement status** to **Active**.
-5. Under **Target branches**, click **Add target > Include default branch**.
+5. Under **Target branches**, click **Add a target > Include default branch**.
 6. Tick **Require a pull request before merging**. Leave required approvals at 0 if you work alone.
-7. Tick **Require status checks to pass**.
+7. Tick **Require status checks to pass before merging**.
 8. Click **Add checks**, type `ci`, and select it.
 9. Click **Create**.
 
@@ -85,6 +86,8 @@ git pull
 ```
 
 `npm run check` builds the package. Do not skip it.
+
+`npm login` and `npm publish` each ask for your two-factor code.
 
 `--provenance=false` is needed because provenance can only be made on a CI service. Version 0.1.0 has no provenance. Later versions do.
 
@@ -133,7 +136,9 @@ No npm token is ever stored in GitHub.
 5. Merge it.
 6. The **Release** run tags the version and publishes it to npm.
 
-A release pull request appears only for `feat:`, `fix:`, `perf:` and breaking changes (`feat!:` or a `BREAKING CHANGE:` footer). Changes such as `docs:` or `test:` do not cause a release on their own.
+A release pull request appears only for `feat:`, `fix:`, `perf:` and breaking changes. Changes such as `docs:` or `test:` do not cause a release on their own.
+
+Mark a breaking change with `!` in the pull request title, for example `feat!: ...`. A `BREAKING CHANGE:` footer in the pull request description is not read.
 
 Before version 1.0.0:
 
@@ -145,6 +150,8 @@ Before version 1.0.0:
 ## 8. Publish a tag again
 
 Use this when the tag exists but its publish job failed.
+
+Do not use it for `v0.1.0`. You published that version by hand in step 5. Its job stays red, and running it again fails because the version already exists.
 
 First read the failed job's log and fix the cause, for example the trusted publisher settings. Then run the workflow by hand:
 

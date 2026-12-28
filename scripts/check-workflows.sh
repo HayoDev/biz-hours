@@ -1,6 +1,7 @@
 #!/bin/sh
 # Checks the GitHub workflows: actions pinned by commit hash, every job on
-# ubuntu-latest, and a top-level read-only `permissions` block.
+# ubuntu-latest, and a top-level read-only `permissions` block. A job may ask for
+# more in its own `permissions` block, but never `write-all`.
 set -u
 
 cd "$(dirname "$0")/.." || exit 1
@@ -43,8 +44,14 @@ for file in "$dir"/*.yml "$dir"/*.yaml; do
       hash = ref
       sub(/^[^@]*@/, "", hash)
       if (index(ref, "@") == 0 || length(hash) != 40 || hash ~ /[^0-9a-f]/) {
-        fail(NR, "\"" ref "\" is not pinned. Use owner/repo@<40-character commit hash> # <tag>.")
+        fail(NR, "\"" ref "\" is not pinned. Use owner/repo@<40-character commit hash> # v<version>.")
+      } else if ($0 !~ ("@" hash "[\"" quote "]?[ \t]+# v[0-9]+([.][0-9]+)*[ \t]*$")) {
+        fail(NR, "\"" ref "\" has no version comment. End the line with # v<version>.")
       }
+    }
+
+    $1 == "permissions:" && value($0, "permissions") == "write-all" {
+      fail(NR, "`write-all` is not allowed. List only the scopes the job needs.")
     }
 
     {
@@ -60,7 +67,15 @@ for file in "$dir"/*.yml "$dir"/*.yaml; do
       next
     }
 
-    in_permissions && $1 == "contents:" && value($0, "contents") == "read" { read_only = 1 }
+    in_permissions {
+      scope = $1
+      sub(/:.*/, "", scope)
+      access = value($0, scope)
+      if (access == "write") {
+        fail(NR, "top-level `" scope ": write` is not allowed. Set it in the permissions of the job that needs it.")
+      }
+      if (scope == "contents" && access == "read") read_only = 1
+    }
 
     in_jobs {
       if (job_indent == 0) job_indent = indent
