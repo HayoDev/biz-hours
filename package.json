@@ -49,6 +49,10 @@
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs"
     },
+    "./format": {
+      "import": "./dist/format.mjs",
+      "require": "./dist/format.cjs"
+    },
     "./package.json": "./package.json"
   }
 }
