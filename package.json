@@ -53,6 +53,10 @@
       "import": "./dist/format.mjs",
       "require": "./dist/format.cjs"
     },
+    "./schema-org": {
+      "import": "./dist/schema-org.mjs",
+      "require": "./dist/schema-org.cjs"
+    },
     "./package.json": "./package.json"
   }
 }
