@@ -40,7 +40,7 @@ type SpanValue = Span & ({ list: readonly MinuteRange[] } | { week: Week });
  * import { OpeningHoursError, openingHours } from "biz-hours";
  *
  * try {
- *   openingHours({ timeZone: "Europe/Stockholm", week: { mon: ["09:00-25:00"] } });
+ *   openingHours({ timeZone: "Europe/Stockholm", week: { mon: ["09:00-18:60"] } });
  * } catch (error) {
  *   if (error instanceof OpeningHoursError) console.log(error.issues[0]?.path); // "week.mon[0]"
  * }
