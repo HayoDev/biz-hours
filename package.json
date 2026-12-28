@@ -1,0 +1,96 @@
+{
+  "name": "biz-hours",
+  "version": "0.0.0",
+  "description": "Zero-dependency business hours: open or closed, next change and display hours from a JSON schedule, in the place's own time zone.",
+  "keywords": [
+    "business hours",
+    "opening hours",
+    "open now",
+    "time zone",
+    "temporal",
+    "schema.org"
+  ],
+  "type": "module",
+  "license": "MIT",
+  "author": "HayoDev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HayoDev/biz-hours.git"
+  },
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsdown",
+    "test": "vitest run",
+    "test:temporal": "REQUIRE_TEMPORAL=1 vitest run",
+    "test:tz": "TZ=Pacific/Auckland vitest run",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.src.json && tsc --noEmit -p test/temporal",
+    "lint": "biome check .",
+    "check:workflows": "sh scripts/check-workflows.sh",
+    "check": "npm run lint && npm run check:workflows && npm run typecheck && npm test && npm run test:tz && npm run build && npm run check:package && npm run check:types && npm run check:smoke && npm run check:docs && npm run size",
+    "check:package": "publint && attw --pack . --profile node16",
+    "check:types": "tsc -p test/consumer",
+    "check:smoke": "node test/consumer/smoke.mjs && node test/consumer/smoke.cjs",
+    "check:docs": "REQUIRE_DIST=1 vitest run test/docs.test.ts",
+    "size": "size-limit"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.6",
+    "@biomejs/biome": "^2.6.12",
+    "@size-limit/preset-small-lib": "^14.3.0",
+    "@types/node": "^26.6.12",
+    "fast-check": "^5.0.1",
+    "publint": "^0.3.25",
+    "size-limit": "^14.3.0",
+    "tsdown": "^0.23.13",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.cts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    },
+    "./format": {
+      "import": "./dist/format.mjs",
+      "require": "./dist/format.cjs"
+    },
+    "./schema-org": {
+      "import": "./dist/schema-org.mjs",
+      "require": "./dist/schema-org.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "size-limit": [
+    {
+      "name": "biz-hours",
+      "path": "dist/index.mjs",
+      "limit": "5 kB",
+      "gzip": true
+    },
+    {
+      "name": "biz-hours/format",
+      "path": "dist/format.mjs",
+      "limit": "3 kB",
+      "gzip": true
+    },
+    {
+      "name": "biz-hours/schema-org",
+      "path": "dist/schema-org.mjs",
+      "limit": "4 kB",
+      "gzip": true
+    }
+  ]
+}
