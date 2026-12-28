@@ -158,10 +158,13 @@ function readDays(value: unknown, path: string, issues: Issue[]): Weekday[] {
   const days: Weekday[] = [];
   for (const name of names) {
     const day = DAYS.get(name);
-    if (day) days.push(day);
-    else {
-      const shown = typeof name === "string" ? name : JSON.stringify(name);
-      issues.push({ path, message: `"${shown}" is not a schema.org day of the week` });
+    if (day) {
+      if (!days.includes(day)) days.push(day);
+    } else if (typeof name === "string") {
+      issues.push({ path, message: `"${name}" is not a schema.org day of the week` });
+    } else {
+      // Not shown: serialising a deeply nested value overflows the stack.
+      issues.push({ path, message: "dayOfWeek must be a day name or a list of day names" });
     }
   }
   return days;
@@ -222,6 +225,16 @@ function assemble(entries: readonly (Entry | null)[], issues: Issue[]) {
   const week: Week = {};
   const lists = new Map<string, RangeString[]>();
   const seasons = new Map<string, Week>();
+  const closed = new Set<string>();
+  const open = new Set<string>();
+  /** Notes what an entry says of its days or date; an issue if an earlier one said otherwise. */
+  const claim = (keys: readonly string[], range: RangeString | null, index: number): void => {
+    const [same, opposite] = range === null ? [closed, open] : [open, closed];
+    if (keys.some((key) => opposite.has(key))) {
+      issues.push({ path: `[${index}]`, message: "closed in one entry and open in another" });
+    }
+    for (const key of keys) same.add(key);
+  };
   const addToDays = (to: Week, days: readonly Weekday[], range: RangeString | null): void => {
     if (range === null) return;
     for (const day of days) {
@@ -234,6 +247,7 @@ function assemble(entries: readonly (Entry | null)[], issues: Issue[]) {
     if (!entry) return;
     const { days, dates, range } = entry;
     if (!dates) {
+      claim(days ?? [], range, index);
       addToDays(week, days ?? [], range);
       return;
     }
@@ -244,10 +258,16 @@ function assemble(entries: readonly (Entry | null)[], issues: Issue[]) {
       const message = "this span has entries with and without dayOfWeek";
       issues.push({ path: `[${index}]`, message });
     } else if (days === null) {
+      claim([listKey], range, index);
       const list = lists.get(listKey) ?? [];
       if (range !== null) list.push(range);
       lists.set(listKey, list);
     } else {
+      claim(
+        days.map((day) => `${span} ${day}`),
+        range,
+        index,
+      );
       const season = seasons.get(span) ?? {};
       addToDays(season, days, range);
       seasons.set(span, season);
@@ -262,7 +282,8 @@ function assemble(entries: readonly (Entry | null)[], issues: Issue[]) {
  * Reads schema.org opening hours, such as the `openingHoursSpecification` of a JSON-LD block, into a
  * definition. The data names no time zone, so give the one the place is in. Reading is strict: an
  * entry that cannot be read without guessing is an issue, with its index in the path. An entry is
- * closed when `opens` and `closes` are both `00:00`, or both left out.
+ * closed when `opens` and `closes` are both `00:00`, or both left out. A day or date that one entry
+ * closes and another gives hours is an issue.
  *
  * @example
  * import { fromSchemaOrg } from "biz-hours/schema-org";
@@ -287,6 +308,7 @@ export function fromSchemaOrg(
   const { week, exceptions } = assemble(entries, issues);
   const definition: ScheduleDefinition = { timeZone: options.timeZone, week };
   if (Object.keys(exceptions).length > 0) definition.exceptions = exceptions;
-  if (issues.length === 0) issues.push(...validate(definition));
-  return issues.length === 0 ? { ok: true, definition } : { ok: false, issues };
+  // Returned or passed on as a list: spreading it into a call overflows the stack when it is long.
+  const found = issues.length > 0 ? issues : validate(definition);
+  return found.length === 0 ? { ok: true, definition } : { ok: false, issues: found };
 }

@@ -223,6 +223,66 @@ describe("fromSchemaOrg", () => {
     expect(readBack(specs)).toEqual(bad("[1]", "this span has entries with and without dayOfWeek"));
   });
 
+  it("reports dates used without and then with dayOfWeek", () => {
+    const specs = [
+      { opens: "09:00", closes: "18:00", ...DATED },
+      { ...monday, ...DATED },
+    ];
+    expect(readBack(specs)).toEqual(bad("[1]", "this span has entries with and without dayOfWeek"));
+  });
+
+  const CONTRADICTION = "closed in one entry and open in another";
+  const OPEN = { opens: "09:00", closes: "10:00" };
+  const KINDS = [
+    ["a weekday", { dayOfWeek: "Monday" }],
+    ["a day of a season", { dayOfWeek: "Monday", ...DATED }],
+    ["a date", CHRISTMAS],
+    ["a span", DATED],
+  ] as const;
+
+  describe.each([
+    ["00:00 and 00:00", { opens: "00:00", closes: "00:00" }],
+    ["no times", {}],
+  ])("closed, written as %s", (_name, closed) => {
+    it.each(KINDS)("reports %s that is also given hours later", (_kind, which) => {
+      const specs = [
+        { ...which, ...closed },
+        { ...which, ...OPEN },
+      ];
+      expect(readBack(specs)).toEqual(bad("[1]", CONTRADICTION));
+    });
+
+    it.each(KINDS)("reports %s that is closed after being given hours", (_kind, which) => {
+      const specs = [
+        { ...which, ...OPEN },
+        { ...which, ...closed },
+      ];
+      expect(readBack(specs)).toEqual(bad("[1]", CONTRADICTION));
+    });
+
+    it.each(KINDS)("accepts %s closed twice", (_kind, which) => {
+      const specs = [
+        { ...which, ...closed },
+        { ...which, opens: "00:00", closes: "00:00" },
+      ];
+      expect(readBack(specs).ok).toBe(true);
+    });
+  });
+
+  it("reports a later entry once, however many of its days contradict", () => {
+    const dayOfWeek = ["Monday", "Tuesday"];
+    const specs = [{ dayOfWeek }, { dayOfWeek, ...OPEN }];
+    expect(readBack(specs)).toEqual(bad("[1]", CONTRADICTION));
+  });
+
+  it("treats the same day in the regular week and in a season as different days", () => {
+    const specs = [
+      { dayOfWeek: "Monday", ...OPEN },
+      { dayOfWeek: "Monday", ...DATED },
+    ];
+    expect(readBack(specs).ok).toBe(true);
+  });
+
   it.each(["validFrom", "validThrough"])("reports %s on its own", (property) => {
     expect(readBack([{ ...monday, [property]: "2027-04-01" }])).toEqual(
       bad("[0]", "validFrom and validThrough must both be given"),
@@ -239,13 +299,42 @@ describe("fromSchemaOrg", () => {
     ["Funday", "Funday"],
     ["https://schema.org/PublicHolidays", "https://schema.org/PublicHolidays"],
     [["Monday", "mon"], "mon"],
-    [1, "1"],
-    [null, "null"],
-    [{ toString: 1 }, '{"toString":1}'],
   ])("reports the day %j", (dayOfWeek, shown) => {
     expect(readBack([{ ...monday, dayOfWeek }])).toEqual(
       bad("[0].dayOfWeek", `"${shown}" is not a schema.org day of the week`),
     );
+  });
+
+  const NOT_A_NAME = "dayOfWeek must be a day name or a list of day names";
+
+  it.each([
+    ["a number", 1],
+    ["null", null],
+    ["an object", { toString: 1 }],
+    ["a nested array", [["Monday"]]],
+  ])("reports %s as a day without showing it", (_name, dayOfWeek) => {
+    expect(readBack([{ ...monday, dayOfWeek }])).toEqual(bad("[0].dayOfWeek", NOT_A_NAME));
+  });
+
+  it("does not throw on a deeply nested dayOfWeek", () => {
+    let dayOfWeek: unknown = "Monday";
+    for (let i = 0; i < 20_000; i++) dayOfWeek = [dayOfWeek];
+    expect(readBack([{ ...monday, dayOfWeek }])).toEqual(bad("[0].dayOfWeek", NOT_A_NAME));
+  });
+
+  it("does not throw however many issues validate finds", () => {
+    const first = dayNumber(2027, 1, 1);
+    const specs = Array.from({ length: 600 }, (_, i) => ({
+      validFrom: formatDate(first + i),
+      validThrough: formatDate(first + i + 600),
+    }));
+    const result = readBack(specs);
+    expect(result.ok ? 0 : result.issues.length).toBe((600 * 599) / 2);
+  });
+
+  it("counts a day named more than once in an entry once", () => {
+    const dayOfWeek = ["Monday", "http://schema.org/Monday", "https://schema.org/Monday"];
+    expect(readBack([{ ...monday, dayOfWeek }])).toEqual(ok({ week: { mon: ["09:00-18:00"] } }));
   });
 
   it("reports a dayOfWeek that names no day, rather than reading the entry as a date", () => {
