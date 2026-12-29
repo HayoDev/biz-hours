@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/HayoDev/biz-hours/compare/v0.1.1...v0.2.0) (2026-12-29)
+
+
+### Features
+
+* working time in open hours and working days ([#5](https://github.com/HayoDev/biz-hours/issues/5)) ([e171aed](https://github.com/HayoDev/biz-hours/commit/e171aed1dd6fb69720b7fec3f122ce9c6be7b792))
+
 ## [0.1.1](https://github.com/HayoDev/biz-hours/compare/v0.1.0...v0.1.1) (2026-12-29)
 
 
