@@ -97,6 +97,8 @@ git pull
 
 `--provenance=false` is needed because provenance can only be made on a CI service. Version 0.1.0 has no provenance. Later versions do.
 
+If you submit a new package with `npm stage publish` instead of `npm publish`, npm shows a placeholder version `0.0.0-stage` until you approve the staged version under two-factor authentication. Use `npm stage list` and `npm stage approve <stage-id>`, or the **Staged Packages** tab on `npmjs.com`. The placeholder stays in the version list afterwards.
+
 Check the result:
 
 ```sh
@@ -117,7 +119,11 @@ A new trusted publisher expires unless it publishes successfully within 2 days. 
    - **Repository:** `biz-hours`
    - **Workflow filename:** `release.yml`
    - **Environment name:** leave empty
-5. Under **Allowed actions**, tick **npm publish**. Without it the workflow cannot publish.
+   - **Label:** optional
+
+   All fields are case-sensitive: type `HayoDev` exactly.
+
+5. Under **Allowed actions**, tick **Allow npm publish**. The workflow runs `npm publish` directly, so without it the workflow cannot publish. Leave **Allow npm dist-tag** unticked.
 6. Save.
 7. Merge the release pull request (step 7).
 
@@ -125,10 +131,10 @@ npm does not check these values when you save. A typo shows up only when publish
 
 If it expired, delete it, create it again, and publish within 2 days.
 
-After the first successful publish from GitHub, lock down tokens:
+Lock down tokens. npm states that every publishing-access option works with trusted publishers, so you can set this at any time:
 
 1. Go to **Packages > biz-hours > Settings > Publishing access**.
-2. Select **Require two-factor authentication and disallow tokens**.
+2. Select **Require two-factor authentication and disallow bypass 2fa tokens**.
 3. Click **Update Package Settings**.
 
 No npm token is ever stored in GitHub.

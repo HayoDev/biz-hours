@@ -132,8 +132,10 @@ export function* openIntervals(
   for (let day = firstDay; day !== lastDay + direction; day += direction) {
     if ((day - today) * direction > 0) addDay(buffer, schedule, day, convert);
     if (buffer.length === 0) continue;
-    // No day still to come can reach an interval that lies wholly on this side of the bound.
-    const bound = convert(forward ? day + 1 : day + 2, 0);
+    // No day still to come can reach an interval that lies wholly on this side of the bound. Forward
+    // that is 00:00 of this day, not the next: a gap across midnight moves the next 00:00 past
+    // times that come after it on the wall clock.
+    const bound = convert(forward ? day : day + 2, 0);
     let next = buffer[forward ? 0 : buffer.length - 1];
     while (next && (forward ? next.end < bound : next.start > bound)) {
       if (forward) buffer.shift();

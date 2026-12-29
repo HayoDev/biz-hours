@@ -34,13 +34,11 @@ function move(instant: MovableInstant, ms: number, target: number): InstantLike 
 }
 
 /** What a refused value is, for an error message. */
-function describeValue(value: unknown): string {
+export function describeValue(value: unknown): string {
   if (value === null) return "null";
   if (value instanceof Date) return "an invalid Date";
   if (Array.isArray(value)) return "an array";
-  if (typeof value === "number") {
-    return Number.isFinite(value) ? "a number outside the range of a Date" : String(value);
-  }
+  if (typeof value === "number" && !Number.isFinite(value)) return String(value);
   return typeof value === "object" ? "an object" : `a ${typeof value}`;
 }
 
@@ -87,7 +85,11 @@ export function readMoment(at: unknown, timeZone: string): Moment {
         move(zoned.toInstant() as MovableInstant, ms, target).toZonedDateTimeISO(timeZone),
     };
   }
-  if (kind === null) throw refuse(describeValue(value));
+  if (kind === null) {
+    // A finite number is refused only for its size.
+    const tooLarge = typeof value === "number" && Number.isFinite(value);
+    throw refuse(tooLarge ? "a number outside the range of a Date" : describeValue(value));
+  }
   throw new TypeError(
     `A Temporal.${kind} does not name a moment. Pass a Temporal.Instant or a Temporal.ZonedDateTime.`,
   );
