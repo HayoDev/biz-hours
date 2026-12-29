@@ -85,7 +85,7 @@ export function parseRange(s: unknown): MinuteRange | null {
 }
 
 /** Whether a value is a plain object, not an array, `null`, `Map` or `Date`. */
-function isObject(value: unknown): value is Record<string, unknown> {
+export function isObject(value: unknown): value is Record<string, unknown> {
   return Object.prototype.toString.call(value) === "[object Object]";
 }
 

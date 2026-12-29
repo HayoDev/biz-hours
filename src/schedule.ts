@@ -1,5 +1,5 @@
 // The public object. `isOpen` reads the days around the moment, the `next*` queries use the interval
-// walk, and display data comes from the tables.
+// walk, and display data comes from the tables. Working time is in `working-time.ts`.
 import { dayNumber, formatDate, parseDate, WEEKDAYS } from "./calendar";
 import { HORIZON_MS, isOpenAt, openIntervals } from "./intervals";
 import { describeValue, readMoment, temporalKind } from "./moment";
@@ -16,7 +16,15 @@ import type {
   ScheduleDefinition,
   Weekday,
   WeekRow,
+  WorkingTime,
 } from "./types";
+import {
+  addOpenTime,
+  addWorkingDays,
+  openTime,
+  readAmount,
+  workingDaysBetween,
+} from "./working-time";
 
 /** A minute of a day, 0 to 1440, as `HH:MM`. */
 function clock(minute: number): string {
@@ -159,6 +167,28 @@ export function openingHours(def: ScheduleDefinition): OpeningHours {
     return rows;
   }
 
+  /** `add` with `1`, `subtract` with `-1`. */
+  function shift(at: unknown, amount: WorkingTime, direction: 1 | -1): unknown {
+    const { ms, wrap } = readMoment(at, timeZone);
+    const { days, ms: length } = readAmount(amount, direction === 1 ? "add" : "subtract");
+    const target =
+      days === undefined
+        ? addOpenTime(schedule, ms, length, direction)
+        : addWorkingDays(schedule, ms, days, direction);
+    return target === null ? null : wrap(target);
+  }
+
+  const add = (at: MomentInput, amount: WorkingTime): unknown => shift(at, amount, 1);
+  const subtract = (at: MomentInput, amount: WorkingTime): unknown => shift(at, amount, -1);
+
+  function between(a: MomentInput, b: MomentInput): number {
+    return openTime(schedule, readMoment(a, timeZone).ms, readMoment(b, timeZone).ms);
+  }
+
+  function daysBetween(a: DateInput, b: DateInput): number {
+    return workingDaysBetween(schedule, dayOf(a, timeZone), dayOf(b, timeZone));
+  }
+
   // The casts are for results typed by the input, which only the moment reader knows.
   return Object.freeze({
     timeZone,
@@ -168,5 +198,9 @@ export function openingHours(def: ScheduleDefinition): OpeningHours {
     nextClose: nextClose as OpeningHours["nextClose"],
     on,
     week,
+    add: add as OpeningHours["add"],
+    subtract: subtract as OpeningHours["subtract"],
+    between,
+    daysBetween,
   });
 }

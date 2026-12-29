@@ -16,5 +16,6 @@ export type {
   Weekday,
   WeekHours,
   WeekRow,
+  WorkingTime,
   ZonedDateTimeLike,
 } from "./types";

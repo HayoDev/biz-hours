@@ -124,6 +124,10 @@ hours.nextOpen(at?: MomentInput): moment | null
 hours.nextClose(at?: MomentInput): moment | null
 hours.on(date?: DateInput): DayHours
 hours.week(options?: { weekStart?: Weekday; on?: DateInput }): WeekRow[]
+hours.add(at: MomentInput, amount: WorkingTime): moment | null
+hours.subtract(at: MomentInput, amount: WorkingTime): moment | null
+hours.between(a: MomentInput, b: MomentInput): number
+hours.daysBetween(a: DateInput, b: DateInput): number
 ```
 
 ```ts
@@ -141,6 +145,10 @@ const day = hours.on("2027-01-04"); // → ranges: [{ start: "09:00", end: "18:0
 const rows = hours.week({ weekStart: "sun" }); // → Sunday, Monday, Tuesday to Saturday
 const issues = validate({ timeZone: "Europe/Stockholm" }); // → one issue, at "week"
 const error = new OpeningHoursError(issues); // what openingHours throws; it has .issues
+const ready = hours.add(at, { hours: 10 }); // → 2027-01-11T10:00:00.000Z
+const latest = hours.subtract(at, { days: 1 }); // → 2026-12-28T09:00:00.000Z
+const worked = hours.between(at, ready ?? at); // → 36000000, ten hours
+const counted = hours.daysBetween("2027-01-04", "2027-01-18"); // → 2
 ```
 
 - `openingHours` copies the definition, so changing the object later changes nothing. It throws
@@ -156,10 +164,22 @@ const error = new OpeningHoursError(issues); // what openingHours throws; it has
   schedule's zone.
 - A `DateInput` is a `"YYYY-MM-DD"` string, a `Temporal.PlainDate`, or a moment, which means its
   date in the schedule's zone.
+- A `WorkingTime` is `{ hours, minutes }` or `{ days }`, never both. Amounts are finite and not
+  negative, and `days` is a whole number. Anything else throws a `TypeError`. Zero returns `at`.
+- Hours and minutes count only open time, as real elapsed time. `add` gives the earliest moment by
+  which the amount has passed, so using up a period ends at its closing. `subtract` gives the latest
+  moment from which the amount remains until `at`.
+- A working day is a date in the schedule's zone on which a range starts. `add` and `subtract` with
+  `days` do not count the date of `at` and keep its wall-clock time, even outside opening hours.
+- `between` is negative when `b` is before `a`. `daysBetween` counts the working days after `a`'s
+  date up to and including `b`'s; backwards, minus those from `b`'s date up to but not including
+  `a`'s.
+- `add` and `subtract` return `null` when 366 days pass without an opening, or when the answer would
+  lie outside the years 101 to 9999.
 
 The types `Change`, `DateInput`, `DayHours`, `DisplayRange`, `InstantLike`, `Issue`, `Mirror`,
 `MomentInput`, `OpeningHours`, `PlainDateLike`, `RangeString`, `ScheduleDefinition`, `Weekday`,
-`WeekHours`, `WeekRow` and `ZonedDateTimeLike` are exported too.
+`WeekHours`, `WeekRow`, `WorkingTime` and `ZonedDateTimeLike` are exported too.
 
 ### `biz-hours/format`
 

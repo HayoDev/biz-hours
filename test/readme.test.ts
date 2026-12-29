@@ -175,6 +175,10 @@ describe("README examples", () => {
     const rows = hours.week({ weekStart: "sun" }); // → Sunday, Monday, Tuesday to Saturday
     const issues = validate({ timeZone: "Europe/Stockholm" }); // → one issue, at "week"
     const error = new OpeningHoursError(issues); // what openingHours throws; it has .issues
+    const ready = hours.add(at, { hours: 10 }); // → 2027-01-11T10:00:00.000Z
+    const latest = hours.subtract(at, { days: 1 }); // → 2026-12-28T09:00:00.000Z
+    const worked = hours.between(at, ready ?? at); // → 36000000, ten hours
+    const counted = hours.daysBetween("2027-01-04", "2027-01-18"); // → 2
     // readme end
     expect(zone).toBe("Europe/Stockholm");
     expect(open).toBe(true);
@@ -189,6 +193,10 @@ describe("README examples", () => {
     ]);
     expect(issues.map((issue) => issue.path)).toEqual(["week"]);
     expect(error.issues).toEqual(issues);
+    expect(ready).toEqual(new Date("2027-01-11T10:00:00.000Z"));
+    expect(latest).toEqual(new Date("2026-12-28T09:00:00.000Z"));
+    expect(worked).toBe(36_000_000);
+    expect(counted).toBe(2);
   });
 
   it("the format API", () => {
