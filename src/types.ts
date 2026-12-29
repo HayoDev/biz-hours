@@ -295,7 +295,8 @@ export interface OpeningHours {
    * The week, with consecutive days of equal hours in one row. Rows start at `weekStart` (`"mon"`
    * if left out) and do not wrap around. It is the regular week, or with `on` the week in force on
    * that date: the season's inside a season. Exceptions given as a list never show here. Throws
-   * `TypeError` for an unknown `weekStart` or an `on` that names no date.
+   * `TypeError` for an argument that is not an object, an unknown `weekStart` or an `on` that names
+   * no date.
    *
    * @example
    * import { openingHours } from "biz-hours";

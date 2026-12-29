@@ -174,6 +174,24 @@ describe("week", () => {
     expect(() => hours.week({ weekStart })).toThrow("use mon, tue, wed, thu, fri, sat or sun");
   });
 
+  it.each([
+    ["null", null, "null"],
+    ["a string", "2027-04-05", "a string"],
+    ["a number", 1, "a number"],
+    ["an array", ["sun"], "an array"],
+  ])("refuses %s as options, saying what to pass", (_, value, got) => {
+    const options = value as { weekStart?: Weekday };
+    expect(() => hours.week(options)).toThrow(TypeError);
+    expect(() => hours.week(options)).toThrow(
+      `week options must be an object such as { weekStart: "sun" } or { on: "2027-04-05" }, got ${got}`,
+    );
+  });
+
+  it("takes undefined or an empty object as no options", () => {
+    expect(hours.week(undefined)).toEqual(hours.week());
+    expect(hours.week({})).toEqual(hours.week());
+  });
+
   it("returns fresh data on every call", () => {
     const first = hours.week();
     first[0]?.days.push("tue");

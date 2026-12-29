@@ -2,7 +2,7 @@
 // walk, and display data comes from the tables.
 import { dayNumber, formatDate, parseDate, WEEKDAYS } from "./calendar";
 import { HORIZON_MS, isOpenAt, openIntervals } from "./intervals";
-import { readMoment, temporalKind } from "./moment";
+import { describeValue, readMoment, temporalKind } from "./moment";
 import { compile, type MinuteRange } from "./parse";
 import { toLocal } from "./timezone";
 import type {
@@ -131,6 +131,11 @@ export function openingHours(def: ScheduleDefinition): OpeningHours {
   }
 
   function week(options: { weekStart?: Weekday; on?: DateInput } = {}): WeekRow[] {
+    if (typeof options !== "object" || options === null || Array.isArray(options)) {
+      throw new TypeError(
+        `week options must be an object such as { weekStart: "sun" } or { on: "2027-04-05" }, got ${describeValue(options)}`,
+      );
+    }
     const { weekStart = "mon", on: date } = options;
     const first = WEEKDAYS.indexOf(weekStart);
     if (first < 0) {
