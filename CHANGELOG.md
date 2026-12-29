@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/HayoDev/biz-hours/compare/v0.2.0...v0.2.1) (2026-12-29)
+
+
+### Fixes
+
+* show what the package does at the top of the README ([#7](https://github.com/HayoDev/biz-hours/issues/7)) ([cdcfd53](https://github.com/HayoDev/biz-hours/commit/cdcfd53105fd4424f1766ee097dc701fd53330ec))
+
 ## [0.2.0](https://github.com/HayoDev/biz-hours/compare/v0.1.1...v0.2.0) (2026-12-29)
 
 
