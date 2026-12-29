@@ -347,6 +347,8 @@ const early = delivery(new Date("2027-01-11T13:00+01:00")); // → Thursday, 202
 const late = delivery(new Date("2027-01-11T15:00+01:00")); // → Friday, 2027-01-15T14:00:00.000Z
 ```
 
+Moving from a date library plugin? See [the migration guide](docs/migrating.md).
+
 ## Display
 
 `week()` returns rows of consecutive days with the same hours, as data. `biz-hours/format` turns the
