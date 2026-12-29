@@ -1,6 +1,6 @@
 {
   "name": "biz-hours",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Zero-dependency business hours: open or closed, next change and display hours from a JSON schedule, in the place's own time zone.",
   "keywords": [
     "business hours",
