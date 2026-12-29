@@ -206,7 +206,7 @@ Christmas Day. biz-hours has no holiday data, so list the ones you keep, for eac
 Before:
 
 ```js
-import { DateTime } from "luxon-business-days";
+import { DateTime } from "luxon-business-days"; // in plain Node ESM, use require
 
 const shipped = DateTime.fromISO("2027-11-24T10:00");
 const arrives = shipped.plusBusiness({ days: 2 }); // Monday 2027-11-29 10:00

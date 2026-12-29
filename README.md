@@ -172,9 +172,9 @@ const counted = hours.daysBetween("2027-01-04", "2027-01-18"); // → 2
   moment from which the amount remains until `at`.
 - A working day is a date in the schedule's zone on which a range starts. `add` and `subtract` with
   `days` do not count the date of `at` and keep its wall-clock time, even outside opening hours.
-- `between` is negative when `b` is before `a`. `daysBetween` counts the working days after `a`'s
-  date up to and including `b`'s; backwards, minus those from `b`'s date up to but not including
-  `a`'s.
+- `between` is negative when `b` is before `a`, and takes moments at most 100 years apart.
+- `daysBetween` counts the working days after `a`'s date up to and including `b`'s; backwards, minus
+  those from `b`'s date up to but not including `a`'s.
 - `add` and `subtract` return `null` when 366 days pass without an opening, or when the answer would
   lie outside the years 101 to 9999.
 
@@ -482,20 +482,20 @@ The cast is safe to write: `openingHours` checks the data itself and throws `Ope
 with the same list in `error.issues`.
 
 A CMS often adds its own keys to what it stores, such as `_id`. Unknown properties are refused, so
-pick out the schedule first. Do this both in the field's rule and on the page. If your CMS also adds
-keys inside `week` or `exceptions`, remove those too.
+remove those keys first, both in the field's rule and on the page. Remove them by name and keep the
+rest: then a misspelled `exceptions` is still reported.
 
 ```ts
 import { openingHours, type ScheduleDefinition, validate } from "biz-hours";
 
-const pickSchedule = (stored: unknown): unknown => {
-  const { timeZone, week, exceptions } = (stored ?? {}) as Record<string, unknown>;
-  return { timeZone, week, exceptions };
+const withoutCmsKeys = (stored: unknown): unknown => {
+  const { _id, ...schedule } = (stored ?? {}) as Record<string, unknown>;
+  return schedule;
 };
 
 // The field's rule: true, or the text to show the editor.
 const scheduleRule = (stored: unknown): true | string => {
-  const issues = validate(pickSchedule(stored));
+  const issues = validate(withoutCmsKeys(stored));
   const lines = issues.map(({ path, message }) => (path ? `${path}: ${message}` : message));
   return issues.length === 0 || lines.join("\n");
 };
@@ -509,7 +509,7 @@ const accepted = scheduleRule(stored); // → true
 const refused = scheduleRule({ week: {} }); // → "timeZone: timeZone is required"
 
 // On the page:
-const hours = openingHours(pickSchedule(stored) as ScheduleDefinition);
+const hours = openingHours(withoutCmsKeys(stored) as ScheduleDefinition);
 const open = hours.isOpen(new Date("2027-01-04T10:00+01:00")); // → true
 ```
 

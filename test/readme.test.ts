@@ -417,14 +417,14 @@ describe("README examples", () => {
 
   it("keys that a CMS adds", () => {
     // readme
-    const pickSchedule = (stored: unknown): unknown => {
-      const { timeZone, week, exceptions } = (stored ?? {}) as Record<string, unknown>;
-      return { timeZone, week, exceptions };
+    const withoutCmsKeys = (stored: unknown): unknown => {
+      const { _id, ...schedule } = (stored ?? {}) as Record<string, unknown>;
+      return schedule;
     };
 
     // The field's rule: true, or the text to show the editor.
     const scheduleRule = (stored: unknown): true | string => {
-      const issues = validate(pickSchedule(stored));
+      const issues = validate(withoutCmsKeys(stored));
       const lines = issues.map(({ path, message }) => (path ? `${path}: ${message}` : message));
       return issues.length === 0 || lines.join("\n");
     };
@@ -438,7 +438,7 @@ describe("README examples", () => {
     const refused = scheduleRule({ week: {} }); // → "timeZone: timeZone is required"
 
     // On the page:
-    const hours = openingHours(pickSchedule(stored) as ScheduleDefinition);
+    const hours = openingHours(withoutCmsKeys(stored) as ScheduleDefinition);
     const open = hours.isOpen(new Date("2027-01-04T10:00+01:00")); // → true
     // readme end
     expect(accepted).toBe(true);
