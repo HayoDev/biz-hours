@@ -1,11 +1,12 @@
 # biz-hours
 
 biz-hours answers whether a place is open, when that changes, and which hours to display, from a
-schedule written as plain JSON. It handles three things that are easy to get wrong. Time zones:
-hours are read in the place's own zone, wherever the code runs. Hours past midnight:
-`"18:00-02:00"` ends the next day. Clock changes: opening and closing times follow the clock on the
-wall. It has no runtime dependencies, ships as ESM and CommonJS with type definitions, and runs on
-Node 20 or later and in current browsers.
+schedule written as plain JSON. It also does working-time maths: deadlines in open hours and dates
+in working days. It handles three things that are easy to get wrong. Time zones: hours are read in
+the place's own zone, wherever the code runs. Hours past midnight: `"18:00-02:00"` ends the next
+day. Clock changes: opening and closing times follow the clock on the wall. It has no runtime
+dependencies, ships as ESM and CommonJS with type definitions, and runs on Node 20 or later and in
+current browsers.
 
 ## Install
 
@@ -276,6 +277,76 @@ const forward = hoursOpen("2027-03-27"); // → 5
 const back = hoursOpen("2027-10-30"); // → 7
 ```
 
+## Working time
+
+`add`, `subtract`, `between` and `daysBetween` count with the same schedule, so closed dates,
+seasons and clock changes are taken into account. This workshop is open on weekdays and closed on
+6 January.
+
+```ts
+import { openingHours } from "biz-hours";
+
+const day = ["09:00-17:00"] as const;
+const workshop = openingHours({
+  timeZone: "Europe/Stockholm",
+  week: { mon: day, tue: day, wed: day, thu: day, fri: day },
+  exceptions: { "2027-01-06": [] },
+});
+
+// A support deadline: eight open hours from Friday 15:00.
+const received = new Date("2027-01-08T15:00+01:00");
+const deadline = workshop.add(received, { hours: 8 }); // → Monday 15:00, 2027-01-11T14:00:00.000Z
+
+// A delivery date: three working days later, at the same time of day.
+const monday = new Date("2027-01-11T10:00+01:00");
+const fromMonday = workshop.add(monday, { days: 3 }); // → Thursday, 2027-01-14T09:00:00.000Z
+const saturday = new Date("2027-01-16T10:00+01:00");
+const fromSaturday = workshop.add(saturday, { days: 3 }); // → Wednesday, 2027-01-20T09:00:00.000Z
+
+// Last orders: half an hour of open time before the next closing.
+const closing = workshop.nextClose(received) ?? received;
+const lastOrders = workshop.subtract(closing, { minutes: 30 }); // → 2027-01-08T15:30:00.000Z
+
+const openTime = workshop.between(received, monday); // → 10800000, three open hours
+const workingDays = workshop.daysBetween("2027-01-04", "2027-01-11"); // → 4
+```
+
+The starting date never counts. Counting begins with the next working day, so three days from a
+Monday is Thursday, and three days from a closed Saturday is Wednesday. The result of adding days
+keeps the time of day, even when the place is closed then.
+
+### Order cut-off times
+
+There is no option for a cut-off such as "orders from 14:00 count from the next day". You can write
+it with a second schedule that is open only before the cut-off, with the same closed dates. Here an
+order takes three working days, and a late one takes four. An order on a closed day is not late:
+counting starts with the next working day anyway.
+
+```ts
+import { openingHours } from "biz-hours";
+
+const timeZone = "Europe/Stockholm";
+const exceptions = { "2027-01-06": [] };
+const weekdays = (range: "09:00-17:00" | "00:00-14:00") => ({
+  mon: [range],
+  tue: [range],
+  wed: [range],
+  thu: [range],
+  fri: [range],
+});
+const workshop = openingHours({ timeZone, week: weekdays("09:00-17:00"), exceptions });
+const beforeCutOff = openingHours({ timeZone, week: weekdays("00:00-14:00"), exceptions });
+
+const delivery = (ordered: Date): Date | null => {
+  const workingDay = workshop.on(ordered).ranges.length > 0;
+  const late = workingDay && !beforeCutOff.isOpen(ordered);
+  return workshop.add(ordered, { days: late ? 4 : 3 });
+};
+
+const early = delivery(new Date("2027-01-11T13:00+01:00")); // → Thursday, 2027-01-14T12:00:00.000Z
+const late = delivery(new Date("2027-01-11T15:00+01:00")); // → Friday, 2027-01-15T14:00:00.000Z
+```
+
 ## Display
 
 `week()` returns rows of consecutive days with the same hours, as data. `biz-hours/format` turns the
@@ -385,10 +456,11 @@ const result = fromSchemaOrg(
 - A problem with an entry has the path `[i]` or `[i].property`. Problems that `validate` finds in the
   resulting definition keep their own paths, such as `exceptions["2027-05-01/2027-05-10"]`.
 
-## Validating stored data
+## Hours from a CMS
 
-`validate` lists everything wrong with a definition and does not throw. Use it where a person edits
-the data, such as a CMS form. Each issue has a `path` and a `message`.
+Keep the whole schedule in one JSON field. Where a person edits it, use `validate` as the field's
+rule. It lists everything wrong with a definition and does not throw. Each issue has a `path` and a
+`message`.
 
 ```ts
 import { openingHours, type ScheduleDefinition, validate } from "biz-hours";
@@ -407,18 +479,52 @@ Data from JSON has no useful type, so pass it on with `openingHours(data as Sche
 The cast is safe to write: `openingHours` checks the data itself and throws `OpeningHoursError`,
 with the same list in `error.issues`.
 
+A CMS often adds its own keys to what it stores, such as `_id`. Unknown properties are refused, so
+pick out the schedule first. Do this both in the field's rule and on the page. If your CMS also adds
+keys inside `week` or `exceptions`, remove those too.
+
+```ts
+import { openingHours, type ScheduleDefinition, validate } from "biz-hours";
+
+const pickSchedule = (stored: unknown): unknown => {
+  const { timeZone, week, exceptions } = (stored ?? {}) as Record<string, unknown>;
+  return { timeZone, week, exceptions };
+};
+
+// The field's rule: true, or the text to show the editor.
+const scheduleRule = (stored: unknown): true | string => {
+  const issues = validate(pickSchedule(stored));
+  const lines = issues.map(({ path, message }) => (path ? `${path}: ${message}` : message));
+  return issues.length === 0 || lines.join("\n");
+};
+
+const stored = {
+  _id: "opening-hours",
+  timeZone: "Europe/Stockholm",
+  week: { mon: ["09:00-18:00"] },
+};
+const accepted = scheduleRule(stored); // → true
+const refused = scheduleRule({ week: {} }); // → "timeZone: timeZone is required"
+
+// On the page:
+const hours = openingHours(pickSchedule(stored) as ScheduleDefinition);
+const open = hours.isOpen(new Date("2027-01-04T10:00+01:00")); // → true
+```
+
 ## What it does not do
 
 - Holiday data. You pass your own closed dates.
 - Booking slots, staff calendars or capacity.
 - Repeating rules such as "every second Tuesday" or "first Monday of the month".
+- Working time in weeks, months or years. `add` and `subtract` take hours, minutes or days.
+- Order cut-off times as an option. See the [recipe](#order-cut-off-times).
 - OpenStreetMap `opening_hours` syntax.
 - Parsing free text such as "Mon-Fri 9am-5pm".
-- General date handling beyond what opening hours need.
+- General date handling beyond opening hours and working time.
 
 ## Roadmap
 
-Working-time maths, `add`, `subtract` and `between`, is planned for the next release.
+Importing the opening hours that Google Places returns is an idea for later. It is not a promise.
 
 ## Licence
 
