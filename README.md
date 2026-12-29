@@ -1,5 +1,9 @@
 # biz-hours
 
+<a href="https://github.com/HayoDev/biz-hours/releases/tag/v0.2.0">
+  <img src="https://raw.githubusercontent.com/HayoDev/biz-hours/main/docs/biz-hours.webp" width="960" alt="At 01:00 on Sunday a noodle bar is full, but its website says closed. Saturday's hours, 18:00 to 02:00, end on Sunday. bar.isOpen() returns true and the website says open.">
+</a>
+
 biz-hours answers whether a place is open, when that changes, and which hours to display, from a
 schedule written as plain JSON. It also does working-time maths: deadlines in open hours and dates
 in working days. It handles three things that are easy to get wrong. Time zones: hours are read in
