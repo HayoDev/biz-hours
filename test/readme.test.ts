@@ -175,6 +175,10 @@ describe("README examples", () => {
     const rows = hours.week({ weekStart: "sun" }); // → Sunday, Monday, Tuesday to Saturday
     const issues = validate({ timeZone: "Europe/Stockholm" }); // → one issue, at "week"
     const error = new OpeningHoursError(issues); // what openingHours throws; it has .issues
+    const ready = hours.add(at, { hours: 10 }); // → 2027-01-11T10:00:00.000Z
+    const latest = hours.subtract(at, { days: 1 }); // → 2026-12-28T09:00:00.000Z
+    const worked = hours.between(at, ready ?? at); // → 36000000, ten hours
+    const counted = hours.daysBetween("2027-01-04", "2027-01-18"); // → 2
     // readme end
     expect(zone).toBe("Europe/Stockholm");
     expect(open).toBe(true);
@@ -189,6 +193,10 @@ describe("README examples", () => {
     ]);
     expect(issues.map((issue) => issue.path)).toEqual(["week"]);
     expect(error.issues).toEqual(issues);
+    expect(ready).toEqual(new Date("2027-01-11T10:00:00.000Z"));
+    expect(latest).toEqual(new Date("2026-12-28T09:00:00.000Z"));
+    expect(worked).toBe(36_000_000);
+    expect(counted).toBe(2);
   });
 
   it("the format API", () => {
@@ -243,6 +251,70 @@ describe("README examples", () => {
     const back = hoursOpen("2027-10-30"); // → 7
     // readme end
     expect([ordinary, forward, back]).toEqual([6, 5, 7]);
+  });
+
+  it("working time", () => {
+    // readme
+    const day = ["09:00-17:00"] as const;
+    const workshop = openingHours({
+      timeZone: "Europe/Stockholm",
+      week: { mon: day, tue: day, wed: day, thu: day, fri: day },
+      exceptions: { "2027-01-06": [] },
+    });
+
+    // A support deadline: eight open hours from Friday 15:00.
+    const received = new Date("2027-01-08T15:00+01:00");
+    const deadline = workshop.add(received, { hours: 8 }); // → Monday 15:00, 2027-01-11T14:00:00.000Z
+
+    // A delivery date: three working days later, at the same time of day.
+    const monday = new Date("2027-01-11T10:00+01:00");
+    const fromMonday = workshop.add(monday, { days: 3 }); // → Thursday, 2027-01-14T09:00:00.000Z
+    const saturday = new Date("2027-01-16T10:00+01:00");
+    const fromSaturday = workshop.add(saturday, { days: 3 }); // → Wednesday, 2027-01-20T09:00:00.000Z
+
+    // Last orders: half an hour of open time before the next closing.
+    const closing = workshop.nextClose(received) ?? received;
+    const lastOrders = workshop.subtract(closing, { minutes: 30 }); // → 2027-01-08T15:30:00.000Z
+
+    const openTime = workshop.between(received, monday); // → 10800000, three open hours
+    const workingDays = workshop.daysBetween("2027-01-04", "2027-01-11"); // → 4
+    // readme end
+    expect(deadline).toEqual(new Date("2027-01-11T14:00:00.000Z"));
+    expect(fromMonday).toEqual(new Date("2027-01-14T09:00:00.000Z"));
+    expect(fromSaturday).toEqual(new Date("2027-01-20T09:00:00.000Z"));
+    expect(lastOrders).toEqual(new Date("2027-01-08T15:30:00.000Z"));
+    expect(openTime).toBe(10_800_000);
+    expect(workingDays).toBe(4);
+  });
+
+  it("an order cut-off time", () => {
+    // readme
+    const timeZone = "Europe/Stockholm";
+    const exceptions = { "2027-01-06": [] };
+    const weekdays = (range: "09:00-17:00" | "00:00-14:00") => ({
+      mon: [range],
+      tue: [range],
+      wed: [range],
+      thu: [range],
+      fri: [range],
+    });
+    const workshop = openingHours({ timeZone, week: weekdays("09:00-17:00"), exceptions });
+    const beforeCutOff = openingHours({ timeZone, week: weekdays("00:00-14:00"), exceptions });
+
+    const delivery = (ordered: Date): Date | null => {
+      const workingDay = workshop.on(ordered).ranges.length > 0;
+      const late = workingDay && !beforeCutOff.isOpen(ordered);
+      return workshop.add(ordered, { days: late ? 4 : 3 });
+    };
+
+    const early = delivery(new Date("2027-01-11T13:00+01:00")); // → Thursday, 2027-01-14T12:00:00.000Z
+    const late = delivery(new Date("2027-01-11T15:00+01:00")); // → Friday, 2027-01-15T14:00:00.000Z
+    // readme end
+    expect(early).toEqual(new Date("2027-01-14T12:00:00.000Z"));
+    expect(late).toEqual(new Date("2027-01-15T14:00:00.000Z"));
+    // 14:00 is already late, and a closed Saturday is not.
+    expect(delivery(new Date("2027-01-11T14:00+01:00"))).toEqual(new Date("2027-01-15T13:00Z"));
+    expect(delivery(new Date("2027-01-16T15:00+01:00"))).toEqual(new Date("2027-01-20T14:00Z"));
   });
 
   it("the week table", () => {
@@ -341,5 +413,37 @@ describe("README examples", () => {
     // readme end
     expect(issues).toEqual([{ path: "week.fri[0]", message: "end is not a valid time" }]);
     expect(hours).toBeNull();
+  });
+
+  it("keys that a CMS adds", () => {
+    // readme
+    const withoutCmsKeys = (stored: unknown): unknown => {
+      const { _id, ...schedule } = (stored ?? {}) as Record<string, unknown>;
+      return schedule;
+    };
+
+    // The field's rule: true, or the text to show the editor.
+    const scheduleRule = (stored: unknown): true | string => {
+      const issues = validate(withoutCmsKeys(stored));
+      const lines = issues.map(({ path, message }) => (path ? `${path}: ${message}` : message));
+      return issues.length === 0 || lines.join("\n");
+    };
+
+    const stored = {
+      _id: "opening-hours",
+      timeZone: "Europe/Stockholm",
+      week: { mon: ["09:00-18:00"] },
+    };
+    const accepted = scheduleRule(stored); // → true
+    const refused = scheduleRule({ week: {} }); // → "timeZone: timeZone is required"
+
+    // On the page:
+    const hours = openingHours(withoutCmsKeys(stored) as ScheduleDefinition);
+    const open = hours.isOpen(new Date("2027-01-04T10:00+01:00")); // → true
+    // readme end
+    expect(accepted).toBe(true);
+    expect(refused).toBe("timeZone: timeZone is required");
+    expect(open).toBe(true);
+    expect(scheduleRule(null)).toBe("timeZone: timeZone is required\nweek: week is required");
   });
 });

@@ -247,10 +247,25 @@ export interface WeekRow {
 export type DateInput = string | PlainDateLike | MomentInput;
 
 /**
+ * An amount of working time: open time in hours and minutes, or a number of working days, which
+ * are dates on which the place opens. Days cannot be combined with hours or minutes.
+ *
+ * @example
+ * import type { WorkingTime } from "biz-hours";
+ *
+ * const turnaround: WorkingTime = { days: 3 };
+ * const reply: WorkingTime = { hours: 1, minutes: 30 };
+ */
+export type WorkingTime =
+  | { hours?: number; minutes?: number; days?: never }
+  | { days: number; hours?: never; minutes?: never };
+
+/**
  * The opening hours of one place, as returned by `openingHours`. Each moment query takes a moment,
  * or nothing for now, and answers with moments of the same kind (a `Date` for now). A place is open
  * at its opening moment and closed at its closing moment. A change more than 366 days ahead is
- * `null`. `on` and `week` give the hours to display.
+ * `null`. `on` and `week` give the hours to display. `add`, `subtract`, `between` and `daysBetween`
+ * count in open time and working days.
  *
  * @example
  * import { type OpeningHours, openingHours } from "biz-hours";
@@ -309,4 +324,67 @@ export interface OpeningHours {
    * // [["mon", "tue"], ["wed", "thu", "fri", "sat", "sun"]]
    */
   week(options?: { weekStart?: Weekday; on?: DateInput }): WeekRow[];
+  /**
+   * The moment an amount of working time after `at`. Hours and minutes count only open time and
+   * give the earliest such moment: using up a period ends at its closing. Days give the same
+   * wall-clock time on a later working day, not counting the date of `at`. `null` when 366 days
+   * pass without an opening or the answer is outside the years 101 to 9999. Throws `TypeError`
+   * for an amount it cannot follow.
+   *
+   * @example
+   * import { openingHours } from "biz-hours";
+   *
+   * const bikeShop = openingHours({
+   *   timeZone: "Europe/Stockholm",
+   *   week: { mon: ["09:00-18:00"], tue: ["09:00-18:00"] },
+   * });
+   * const ready = bikeShop.add(new Date("2027-01-04T17:00+01:00"), { hours: 2 });
+   * ready?.toISOString(); // "2027-01-05T09:00:00.000Z", Tuesday 10:00 in Stockholm
+   */
+  add<T extends MomentInput>(at: T, amount: WorkingTime): Mirror<T> | null;
+  /**
+   * The mirror image of `add`: the latest moment from which the amount remains until `at`, so
+   * using up a period ends at its opening.
+   *
+   * @example
+   * import { openingHours } from "biz-hours";
+   *
+   * const bikeShop = openingHours({
+   *   timeZone: "Europe/Stockholm",
+   *   week: { mon: ["09:00-18:00"], tue: ["09:00-18:00"] },
+   * });
+   * const latest = bikeShop.subtract(new Date("2027-01-05T10:00+01:00"), { hours: 2 });
+   * latest?.toISOString(); // "2027-01-04T16:00:00.000Z", Monday 17:00 in Stockholm
+   */
+  subtract<T extends MomentInput>(at: T, amount: WorkingTime): Mirror<T> | null;
+  /**
+   * The open time from `a` to `b` in milliseconds, negative when `b` is before `a`. Throws
+   * `TypeError` for moments more than 100 years apart.
+   *
+   * @example
+   * import { openingHours } from "biz-hours";
+   *
+   * const bikeShop = openingHours({
+   *   timeZone: "Europe/Stockholm",
+   *   week: { mon: ["09:00-18:00"] },
+   * });
+   * const a = new Date("2027-01-04T17:00+01:00");
+   * const b = new Date("2027-01-05T12:00+01:00");
+   * bikeShop.between(a, b); // 3600000, one hour
+   */
+  between(a: MomentInput, b: MomentInput): number;
+  /**
+   * The working days after the date of `a` up to and including the date of `b`. When `b` is
+   * before `a`, minus the working days from the date of `b` up to but not including that of `a`.
+   *
+   * @example
+   * import { openingHours } from "biz-hours";
+   *
+   * const bikeShop = openingHours({
+   *   timeZone: "Europe/Stockholm",
+   *   week: { mon: ["09:00-18:00"], tue: ["09:00-18:00"] },
+   * });
+   * bikeShop.daysBetween("2027-01-04", "2027-01-12"); // 3
+   */
+  daysBetween(a: DateInput, b: DateInput): number;
 }

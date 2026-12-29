@@ -38,6 +38,8 @@ export function describeValue(value: unknown): string {
   if (value === null) return "null";
   if (value instanceof Date) return "an invalid Date";
   if (Array.isArray(value)) return "an array";
+  const kind = temporalKind(value);
+  if (kind) return `a Temporal.${kind}`;
   if (typeof value === "number" && !Number.isFinite(value)) return String(value);
   return typeof value === "object" ? "an object" : `a ${typeof value}`;
 }

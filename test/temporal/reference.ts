@@ -80,17 +80,20 @@ export function referenceWeek(def: ScheduleDefinition, date: Temporal.PlainDate)
   return WEEKDAYS.map((day) => merge((week[day] ?? []).map(minutes)));
 }
 
-/**
- * The merged open intervals, in epoch milliseconds, of the dates from 370 days before the local
- * date of `from` to 370 days after it.
- */
-export function referenceIntervals(def: ScheduleDefinition, from: Temporal.Instant): Pair[] {
+/** The merged open intervals, in epoch milliseconds, of the dates from `first` to `last`. */
+function intervalsOfDates(
+  def: ScheduleDefinition,
+  first: Temporal.PlainDate,
+  last: Temporal.PlainDate,
+): Pair[] {
   const zone = def.timeZone;
   const spans = spansOf(def);
-  const today = from.toZonedDateTimeISO(zone).toPlainDate();
   const intervals: Pair[] = [];
-  let date = today.subtract({ days: REACH });
-  for (let i = -REACH; i <= REACH; i++) {
+  for (
+    let date = first;
+    Temporal.PlainDate.compare(date, last) <= 0;
+    date = date.add({ days: 1 })
+  ) {
     const next = date.add({ days: 1 });
     const moment = (minute: number): number =>
       (minute < 1440 ? date : next)
@@ -98,13 +101,124 @@ export function referenceIntervals(def: ScheduleDefinition, from: Temporal.Insta
         .toZonedDateTime(zone).epochMilliseconds;
     // Merged on the wall clock first: converted one by one, two ranges that overlap could come
     // apart, or leave a part behind, around a clock change.
-    for (const [first, last] of merge(chosen(def, spans, date).list.map(minutes))) {
-      const start = moment(first);
-      const end = moment(last);
+    for (const [opens, closes] of merge(chosen(def, spans, date).list.map(minutes))) {
+      const start = moment(opens);
+      const end = moment(closes);
       // A clock-change gap can swallow a range.
       if (start < end) intervals.push([start, end]);
     }
-    date = next;
   }
   return merge(intervals);
+}
+
+const zonedAt = (def: ScheduleDefinition, epochMs: number): Temporal.ZonedDateTime =>
+  Temporal.Instant.fromEpochMilliseconds(epochMs).toZonedDateTimeISO(def.timeZone);
+
+const dateAt = (def: ScheduleDefinition, epochMs: number): Temporal.PlainDate =>
+  zonedAt(def, epochMs).toPlainDate();
+
+/**
+ * The merged open intervals, in epoch milliseconds, of the dates from 370 days before the local
+ * date of `from` to 370 days after it.
+ */
+export function referenceIntervals(def: ScheduleDefinition, from: Temporal.Instant): Pair[] {
+  const today = dateAt(def, from.epochMilliseconds);
+  return intervalsOfDates(def, today.subtract({ days: REACH }), today.add({ days: REACH }));
+}
+
+/** The open milliseconds from `a` to `b`, negative if `b` is before `a`. */
+export function referenceBetween(def: ScheduleDefinition, a: number, b: number): number {
+  const [from, to] = a <= b ? [a, b] : [b, a];
+  const intervals = intervalsOfDates(
+    def,
+    dateAt(def, from).subtract({ days: 3 }),
+    dateAt(def, to).add({ days: 3 }),
+  );
+  let total = 0;
+  for (const [start, end] of intervals)
+    total += Math.max(0, Math.min(end, to) - Math.max(start, from));
+  return a <= b ? total : 0 - total;
+}
+
+/** A gap of open time longer than this has no answer beyond it. */
+const GAP = 366 * 86_400_000;
+
+/**
+ * The nearest moment after `at` (before it with `-1`) with `amount` open milliseconds between,
+ * or `null` if 366 days pass without any. Looks through ever more dates until that is settled.
+ */
+export function referenceAdd(
+  def: ScheduleDefinition,
+  at: number,
+  amount: number,
+  direction: 1 | -1,
+): number | null {
+  if (amount === 0) return at;
+  const today = dateAt(def, at);
+  for (let reach = 800; ; reach *= 2) {
+    const near = today.subtract({ days: direction * 5 });
+    const far = today.add({ days: direction * reach });
+    const found =
+      direction === 1 ? intervalsOfDates(def, near, far) : intervalsOfDates(def, far, near);
+    // Going back is going forward in negated time.
+    const ahead: Pair[] = direction === 1 ? found : found.map(([s, e]): Pair => [-e, -s]).reverse();
+    // Past this an interval may go on into dates that were not looked at.
+    const known =
+      direction * zonedAt(def, at).add({ days: direction * (reach - 5) }).epochMilliseconds;
+    let cursor = direction * at;
+    let left = amount;
+    for (const [start, end] of ahead) {
+      if (end <= cursor) continue;
+      if (start - cursor > GAP) return null;
+      const from = Math.max(start, cursor);
+      const length = Math.min(end, known) - from;
+      if (length >= left) return direction * (from + left);
+      if (end > known) break;
+      left -= length;
+      cursor = end;
+    }
+    if (known - cursor > GAP + 30 * 86_400_000) return null;
+  }
+}
+
+const hasHours = (def: ScheduleDefinition, date: Temporal.PlainDate): boolean =>
+  referenceDay(def, date).periods.length > 0;
+
+/**
+ * The wall-clock time of `at` on the `count`th working day after its date (before it with `-1`),
+ * or `null` after 366 dates without one.
+ */
+export function referenceAddDays(
+  def: ScheduleDefinition,
+  at: number,
+  count: number,
+  direction: 1 | -1,
+): number | null {
+  if (count === 0) return at;
+  const zoned = zonedAt(def, at);
+  let date = zoned.toPlainDate();
+  for (let left = count, quiet = 0; left > 0; ) {
+    date = date.add({ days: direction });
+    if (hasHours(def, date)) {
+      left--;
+      quiet = 0;
+    } else if (++quiet === 366) return null;
+  }
+  return date.toPlainDateTime(zoned.toPlainTime()).toZonedDateTime(def.timeZone).epochMilliseconds;
+}
+
+/** The working days in (a, b], or minus those in [b, a). */
+export function referenceDaysBetween(
+  def: ScheduleDefinition,
+  a: Temporal.PlainDate,
+  b: Temporal.PlainDate,
+): number {
+  const forward = Temporal.PlainDate.compare(a, b) <= 0;
+  let date = forward ? a.add({ days: 1 }) : b;
+  const end = forward ? b.add({ days: 1 }) : a;
+  let count = 0;
+  for (; Temporal.PlainDate.compare(date, end) < 0; date = date.add({ days: 1 })) {
+    if (hasHours(def, date)) count++;
+  }
+  return forward ? count : 0 - count;
 }
