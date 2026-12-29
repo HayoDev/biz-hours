@@ -122,6 +122,15 @@ describe("openIntervals forward", () => {
     ]);
   });
 
+  // Toronto's clocks went from 23:30 on 30 March 1919 to 00:30 on the 31st. Sunday's 23:45 is then
+  // 04:45Z, past the 04:30Z at which Monday's 00:30 opens, though 00:00 on Monday only reads 05:00Z.
+  it("merges across a clock-change gap that straddles midnight", () => {
+    const night = schedule({ sun: ["22:00-23:45"], mon: ["00:30-02:00"] }, "America/Toronto");
+    expect(take(openIntervals(night, ms("1919-03-30T12:00Z")), 1)).toEqual([
+      [ms("1919-03-31T03:00Z"), ms("1919-03-31T06:00Z")],
+    ]);
+  });
+
   it("merges the ranges of a skipped day into the next one", () => {
     expect(take(openIntervals(APIA, ms("2011-12-29T00:00Z")), 1)).toEqual([
       [ms("2011-12-30T18:00Z"), ms("2011-12-31T03:00Z")],
