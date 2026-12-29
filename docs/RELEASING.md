@@ -156,8 +156,8 @@ Before version 1.0.0:
 
 | Change                     | Example        |
 | -------------------------- | -------------- |
-| `feat:`, `fix:` or `perf:` | 0.1.0 to 0.1.1 |
-| Breaking change            | 0.1.0 to 0.2.0 |
+| `fix:` or `perf:`          | 0.1.0 to 0.1.1 |
+| `feat:` or breaking change | 0.1.0 to 0.2.0 |
 
 ## 8. Publish a tag again
 
