@@ -185,15 +185,40 @@ describe("between", () => {
   });
 
   it("skips a gap over 366 days", () => {
-    const hours = stockholm(WEEKDAYS_OPEN, { "2027-01-05/2028-12-31": [] });
+    const hours = stockholm(WEEKDAYS_OPEN, { "2027-01-05/2031-12-31": [] });
     const a = winter("04", "00:00");
-    const b = ms("2029-01-02T00:00+01:00");
+    const b = ms("2032-01-02T00:00+01:00");
     expect(hours.between(a, b)).toBe(18 * HOUR);
     expect(hours.between(b, a)).toBe(-18 * HOUR);
   });
 });
 
+describe("the span of between", () => {
+  it("takes 99 years and refuses more than 100, in both directions", () => {
+    const from = ms("2027-01-04T00:00Z");
+    expect(shop.between(from, ms("2126-01-04T00:00Z"))).toBeGreaterThan(0);
+    const never = ms("9999-12-31T00:00Z");
+    const message = "between takes moments at most 100 years apart";
+    expect(() => shop.between(from, never)).toThrow(new TypeError(message));
+    expect(() => shop.between(never, from)).toThrow(new TypeError(message));
+  });
+});
+
+describe("the 366-day limit", () => {
+  it("finds an opening exactly 366 days away and none a minute further", () => {
+    const hours = stockholm({}, { "2028-01-05": ["10:00-12:00"] });
+    const opens = ms("2028-01-05T10:00+01:00");
+    const from = opens - 366 * 24 * HOUR;
+    expect(hours.add(from, { hours: 1 })).toBe(opens + HOUR);
+    expect(hours.add(from - 60_000, { hours: 1 })).toBe(null);
+  });
+});
+
 describe("add and subtract days", () => {
+  it("counts far past 366 closed dates in total", () => {
+    expect(shop.add(winter("04", "10:00"), { days: 1000 })).toBe(ms("2030-11-04T10:00+01:00"));
+  });
+
   it.each([
     ["Saturday", "09", "13"],
     ["Monday", "04", "07"],

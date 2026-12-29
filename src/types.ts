@@ -358,7 +358,8 @@ export interface OpeningHours {
    */
   subtract<T extends MomentInput>(at: T, amount: WorkingTime): Mirror<T> | null;
   /**
-   * The open time from `a` to `b` in milliseconds, negative when `b` is before `a`.
+   * The open time from `a` to `b` in milliseconds, negative when `b` is before `a`. Throws
+   * `TypeError` for moments more than 100 years apart.
    *
    * @example
    * import { openingHours } from "biz-hours";

@@ -122,6 +122,10 @@ export function addOpenTime(
 export function openTime(schedule: CompiledSchedule, from: number, to: number): number {
   // Subtracted from zero, because `between` never gives -0.
   if (to < from) return 0 - openTime(schedule, to, from);
+  // The walk takes time in proportion to the span: a "no end date" of 9999 would block for long.
+  if (to - from > 100 * HORIZON_MS) {
+    throw new TypeError("between takes moments at most 100 years apart");
+  }
   let total = 0;
   // One horizon at a time, so that a long closure is passed over and not taken for the end.
   for (let cursor = from; cursor < to; cursor += HORIZON_MS) {

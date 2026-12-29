@@ -26,4 +26,10 @@ describe.skipIf(typeof Temporal === "undefined")("result types with Temporal", (
     // @ts-expect-error a plain object is not a date
     expect(() => hours.on({ year: 2027, month: 1, day: 4 })).toThrow(TypeError);
   });
+
+  it("does not take a Temporal.Duration as an amount, and says so", () => {
+    const eight = Temporal.Duration.from({ hours: 8 });
+    // @ts-expect-error a Duration is not an amount
+    expect(() => hours.add(0, eight)).toThrow("got a Temporal.Duration");
+  });
 });
