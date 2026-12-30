@@ -45,4 +45,11 @@ describe("dist/open-status.js", () => {
     expect(tag.getAttribute("state")).toBe("open");
     expect(page.customElements.get("open-status")).toBeDefined();
   });
+
+  it("sets no global name", async () => {
+    const keys = async (html: string): Promise<string[]> =>
+      Object.getOwnPropertyNames(await load(html)).sort();
+
+    expect(await keys(`<body>${FILE}</body>`)).toEqual(await keys("<body></body>"));
+  });
 });

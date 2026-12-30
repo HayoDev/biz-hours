@@ -23,11 +23,13 @@ export default defineConfig([
     entry: { "open-status": "src/element.ts" },
     format: ["iife"],
     platform: "browser",
+    // Browsers run this file as it is, so its syntax level does not follow `engines.node`.
+    target: "es2022",
     tsconfig: "tsconfig.src.json",
     minify: true,
     dts: false,
     exports: false,
-    // The first build has just written `dist`.
+    // The first build cleans `dist` for both.
     clean: false,
     // Without this the name is `open-status.iife.js`.
     outputOptions: { entryFileNames: "[name].js" },
