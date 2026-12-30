@@ -789,10 +789,8 @@ there. Other systems may remove unknown tags from a text field in the same way.
 - Parsing free text such as "Mon-Fri 9am-5pm".
 - General date handling beyond opening hours and working time.
 
-## Roadmap
-
-Ideas for later releases, none of them a promise: times to pick from the opening hours, and importing
-the hours that Google Places returns.
+Missing something? [Open an issue](https://github.com/HayoDev/biz-hours/issues) and tell me what you
+are building.
 
 ## Licence
 
