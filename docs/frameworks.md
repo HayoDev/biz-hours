@@ -158,7 +158,8 @@ The tag has not been tested inside the other frameworks on this page; use their 
 
 ## Solid
 
-For Solid 2.
+For Solid 2. With Solid 1, use `onMount(() => onCleanup(watchStatus(…)))` in place of the
+`onSettled` call, with `onMount` and `onCleanup` imported from `solid-js`.
 
 ```tsx
 import { statusText, watchStatus } from "biz-hours/status";

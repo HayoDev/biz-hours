@@ -1,4 +1,6 @@
 import { fileURLToPath } from "node:url";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+import vue from "@vitejs/plugin-vue";
 import { playwright } from "@vitest/browser-playwright";
 import { configDefaults, defineConfig } from "vitest/config";
 
@@ -15,6 +17,8 @@ export default defineConfig({
         },
       },
       {
+        // The Svelte and Vue examples are compiled for their mount tests.
+        plugins: [svelte(), vue()],
         // The framework examples import the package by name; here that is the source.
         resolve: {
           alias: {
