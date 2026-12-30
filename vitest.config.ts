@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import vue from "@vitejs/plugin-vue";
 import { playwright } from "@vitest/browser-playwright";
+import solid from "vite-plugin-solid";
 import { configDefaults, defineConfig } from "vitest/config";
 
 const source = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
@@ -17,8 +18,16 @@ export default defineConfig({
         },
       },
       {
-        // The Svelte and Vue examples are compiled for their mount tests.
-        plugins: [svelte({ configFile: false }), vue()],
+        // The Solid, Svelte and Vue files are compiled for their mount tests.
+        plugins: [
+          // Only the Solid file: the other `.tsx` files are React and Preact.
+          solid({ include: "test/browser/tag/*.solid.tsx" }),
+          svelte({ configFile: false }),
+          // Without this, Vue takes `<open-status>` for a component of its own and warns.
+          vue({
+            template: { compilerOptions: { isCustomElement: (tag) => tag === "open-status" } },
+          }),
+        ],
         // The framework examples import the package by name; here that is the source.
         resolve: {
           alias: {

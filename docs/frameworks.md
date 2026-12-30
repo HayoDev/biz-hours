@@ -8,6 +8,11 @@ status and hydration matches, and stops its timer when it is removed.
 The schedule and the options are constants outside the component. Keep it that way for a schedule
 of your own, or restart the watch when it changes.
 
+The `<open-status>` tag from `biz-hours/element` works inside each of these frameworks too, with
+the schedule given as its `hours` property. How to write that differs, so each section ends with a
+note on it. Those notes are about rendering in the browser; only React was tested with
+server-rendered HTML.
+
 ## Angular
 
 ```ts
@@ -46,6 +51,14 @@ export class ShopStatus {
 }
 ```
 
+### The `<open-status>` tag in Angular
+
+Import `biz-hours/element`, add `CUSTOM_ELEMENTS_SCHEMA` to the `schemas` of the component, and
+bind the schedule as a property: `<open-status [hours]="bikeShop">Opening hours: …</open-status>`.
+Angular removes a `<script>` from a template and from `[innerHTML]`, so the JSON child is not an
+option here. Tested with Angular 22 in Chromium: the label stays when the component renders again,
+also when Angular replaces the fallback.
+
 ## Preact
 
 ```tsx
@@ -73,6 +86,12 @@ export function ShopStatus() {
   return <p>{label}</p>;
 }
 ```
+
+### The `<open-status>` tag in Preact
+
+Import `biz-hours/element` and pass the schedule as a prop, which Preact sets as the property:
+`<open-status hours={bikeShop}>Opening hours: …</open-status>`. Tested with Preact 11 in Chromium:
+the label stays when the component renders again, also when Preact replaces the fallback.
 
 ## React
 
@@ -154,7 +173,7 @@ Do not write the script and the fallback as JSX children. In the same tests, wit
 - A fallback that React removes later, such as `{open && <span>…</span>}`, threw on `removeChild`.
 - Hydrating server-rendered HTML after the tag was registered reported a hydration mismatch.
 
-The tag has not been tested inside the other frameworks on this page; use their examples.
+For the tag in the other frameworks, see the note at the end of each section.
 
 ## Solid
 
@@ -187,6 +206,13 @@ export function ShopStatus() {
   return <p>{label()}</p>;
 }
 ```
+
+### The `<open-status>` tag in Solid
+
+Import `biz-hours/element` and set the property with the `prop:` prefix:
+`<open-status prop:hours={bikeShop}>Opening hours: …</open-status>`. A plain `hours={bikeShop}`
+sets an attribute, and the tag then logs that it has no schedule. Tested with Solid 2 in Chromium:
+the label stays when a signal changes, also when Solid replaces the fallback.
 
 ## Svelte
 
@@ -223,6 +249,12 @@ For Svelte 5.
 
 <p>{label}</p>
 ```
+
+### The `<open-status>` tag in Svelte
+
+Import `biz-hours/element` and pass the schedule, which Svelte sets as the property:
+`<open-status hours={bikeShop}>Opening hours: …</open-status>`. Tested with Svelte 5 in Chromium:
+the label stays when the component renders again, also when Svelte replaces the fallback.
 
 ## Vue
 
@@ -261,3 +293,14 @@ onUnmounted(() => stop?.());
   <p>{{ label }}</p>
 </template>
 ```
+
+### The `<open-status>` tag in Vue
+
+Import `biz-hours/element` and bind the schedule as a property:
+`<open-status :hours="bikeShop">Opening hours: …</open-status>`. Tell the template compiler that the
+tag is not a Vue component, or Vue warns that it cannot resolve it. With Vite that is
+`vue({ template: { compilerOptions: { isCustomElement: (tag) => tag === "open-status" } } })`.
+
+Keep the fallback fixed. Tested with Vue 3.5 in Chromium: the label stays when the component
+renders again, but a fallback that Vue replaces later, such as one with `v-if`, throws on
+`insertBefore`.

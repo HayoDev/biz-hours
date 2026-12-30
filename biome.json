@@ -23,12 +23,19 @@
   },
   "overrides": [
     {
-      "includes": ["examples/frameworks/*.svelte"],
+      "includes": ["examples/frameworks/*.svelte", "test/browser/tag/*.svelte"],
       "html": { "formatter": { "indentScriptAndStyle": true } }
     },
     {
-      "includes": ["examples/frameworks/*.svelte", "examples/frameworks/*.vue"],
-      "linter": { "rules": { "correctness": { "noUnusedVariables": "off" } } }
+      "includes": [
+        "examples/frameworks/*.svelte",
+        "examples/frameworks/*.vue",
+        "test/browser/tag/*.svelte",
+        "test/browser/tag/*.vue"
+      ],
+      "linter": {
+        "rules": { "correctness": { "noUnusedVariables": "off", "noUnusedImports": "off" } }
+      }
     },
     {
       "includes": ["examples/frameworks/react-tag.tsx"],
