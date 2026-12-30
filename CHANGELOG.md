@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/HayoDev/biz-hours/compare/v0.2.1...v0.3.0) (2026-12-30)
+
+
+### Features
+
+* live opening status for any website ([#9](https://github.com/HayoDev/biz-hours/issues/9)) ([889f198](https://github.com/HayoDev/biz-hours/commit/889f19845d71485d8e8c7c7f53e5d1f4f968df73))
+
 ## [0.2.1](https://github.com/HayoDev/biz-hours/compare/v0.2.0...v0.2.1) (2026-12-29)
 
 
