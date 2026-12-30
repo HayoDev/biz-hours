@@ -37,10 +37,31 @@ class Page extends EventTarget {
   }
 }
 
+/** The part of `window` that the watch uses, keeping the types it listens for. */
+class View extends EventTarget {
+  readonly listeners = new Map<string, unknown>();
+
+  override addEventListener(type: string, listener: () => void): void {
+    this.listeners.set(type, listener);
+    super.addEventListener(type, listener);
+  }
+
+  override removeEventListener(type: string, listener: () => void): void {
+    if (this.listeners.get(type) === listener) this.listeners.delete(type);
+    super.removeEventListener(type, listener);
+  }
+}
+
 function usePage(): Page {
   const page = new Page();
   vi.stubGlobal("document", page);
   return page;
+}
+
+function useView(): View {
+  const view = new View();
+  vi.stubGlobal("window", view);
+  return view;
 }
 
 /** A watch of the shop (or of `hours`), with what its callback got. */
@@ -217,6 +238,20 @@ describe("watchStatus", () => {
     expect(callback).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["pageshow", "focus"])("looks again on %s of the window", (type) => {
+    usePage();
+    const view = useView();
+    const { callback, last } = watch();
+    view.dispatchEvent(new Event(type));
+    expect(callback).toHaveBeenCalledTimes(1);
+    // A visible page on a computer that slept, with its timer paused.
+    vi.setSystemTime(january(6, "12:00"));
+    view.dispatchEvent(new Event(type));
+    expect(callback).toHaveBeenCalledTimes(2);
+    expect(last()?.nextUpdate).toEqual(january(6, "18:00"));
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
   it("works by the timer alone without a document", () => {
     vi.stubGlobal("document", undefined);
     const { callback, stop } = watch();
@@ -228,19 +263,24 @@ describe("watchStatus", () => {
 
   it("leaves nothing behind when stopped, also twice", () => {
     const page = usePage();
+    const view = useView();
     const { callback, stop } = watch();
     expect(page.listeners.size).toBe(1);
+    expect([...view.listeners.keys()]).toEqual(["pageshow", "focus"]);
     stop();
     expect(vi.getTimerCount()).toBe(0);
     expect(page.listeners.size).toBe(0);
+    expect(view.listeners.size).toBe(0);
     vi.advanceTimersByTime(7 * DAY);
     page.turn("visible");
+    view.dispatchEvent(new Event("focus"));
     expect(callback).toHaveBeenCalledTimes(1);
     expect(stop).not.toThrow();
   });
 
   it("can be stopped from inside the callback", () => {
     const page = usePage();
+    const view = useView();
     let calls = 0;
     const stop: () => void = watchStatus(shop, {}, () => {
       calls += 1;
@@ -250,6 +290,7 @@ describe("watchStatus", () => {
     expect(calls).toBe(2);
     expect(vi.getTimerCount()).toBe(0);
     expect(page.listeners.size).toBe(0);
+    expect(view.listeners.size).toBe(0);
   });
 
   it("can be stopped by a callback that runs before there is a stop function", () => {
@@ -262,6 +303,7 @@ describe("watchStatus", () => {
 
   it("leaves nothing behind when the first callback throws", () => {
     const page = usePage();
+    const view = useView();
     const failure = new Error("no element to write to");
     expect(() =>
       watchStatus(shop, {}, () => {
@@ -270,6 +312,7 @@ describe("watchStatus", () => {
     ).toThrow(failure);
     expect(vi.getTimerCount()).toBe(0);
     expect(page.listeners.size).toBe(0);
+    expect(view.listeners.size).toBe(0);
   });
 
   it("keeps watching when a later callback throws", () => {
@@ -293,9 +336,11 @@ describe("watchStatus", () => {
 
   it("refuses a soon length that is no duration", () => {
     const page = usePage();
+    const view = useView();
     expect(() => watch(shop, { closingSoon: { minutes: -5 } })).toThrow(TypeError);
     expect(vi.getTimerCount()).toBe(0);
     expect(page.listeners.size).toBe(0);
+    expect(view.listeners.size).toBe(0);
   });
 
   it("takes plain JSON as it takes the object", () => {
@@ -308,9 +353,11 @@ describe("watchStatus", () => {
 
   it("refuses a schedule that is not valid, leaving nothing behind", () => {
     const page = usePage();
+    const view = useView();
     const broken = { week: {} } as unknown as ScheduleDefinition;
     expect(() => watch(broken)).toThrow(OpeningHoursError);
     expect(vi.getTimerCount()).toBe(0);
     expect(page.listeners.size).toBe(0);
+    expect(view.listeners.size).toBe(0);
   });
 });

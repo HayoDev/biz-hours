@@ -365,7 +365,8 @@ const next = status.nextUpdate; // → 2027-01-04T17:00:00.000Z
   `{time}` and `{day}`, or a function of `{ time, day }`. `locale` is `en` unless you set it, and any
   language but English needs all six phrases, or `statusText` throws `TypeError`.
 - `watchStatus` calls back before it returns, then when the state or `nextUpdate` changes. In a
-  browser it also looks again when the tab becomes visible.
+  browser it also looks again when the tab becomes visible, and when the window is shown or
+  focused.
 - It keeps one timer until you call the function it returns, also for hours that never change. In
   Node that timer keeps the process running.
 

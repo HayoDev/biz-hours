@@ -7,13 +7,17 @@ import {
   toOpeningHours,
 } from "./open-status";
 
-// The timers of every host, and the part of the DOM `document` used here.
+// The timers of every host, and the parts of the DOM `document` and `window` used here.
 declare function setTimeout(callback: () => void, ms: number): unknown;
 declare function clearTimeout(timer: unknown): void;
 interface Page {
   visibilityState: string;
   addEventListener(type: "visibilitychange", listener: () => void): void;
   removeEventListener(type: "visibilitychange", listener: () => void): void;
+}
+interface View {
+  addEventListener(type: "pageshow" | "focus", listener: () => void): void;
+  removeEventListener(type: "pageshow" | "focus", listener: () => void): void;
 }
 
 /** The longest wait of one timer; a longer one fires at once. */
@@ -31,7 +35,7 @@ export type WatchOptions = Omit<StatusOptions, "at">;
 
 /**
  * Calls `callback` with the status now, before returning, and again each time the state or the next
- * update differs, also after the page was hidden. Returns the function that stops the watch. Throws
+ * update differs, also after the page was hidden or the computer slept. Returns the function that stops the watch. Throws
  * what `openStatus` throws. A timer stays active until the returned function is called, even for
  * hours that never change, which keeps a Node process alive.
  *
@@ -52,7 +56,7 @@ export function watchStatus(
 ): () => void {
   const place = toOpeningHours(hours);
   const { closingSoon, openingSoon } = options;
-  const page = (globalThis as { document?: Page }).document;
+  const { document: page, window: view } = globalThis as { document?: Page; window?: View };
   let timer: unknown;
   let delivered = "";
   let stopped = false;
@@ -77,9 +81,14 @@ export function watchStatus(
     stopped = true;
     clearTimeout(timer);
     page?.removeEventListener("visibilitychange", onVisibility);
+    view?.removeEventListener("pageshow", update);
+    view?.removeEventListener("focus", update);
   };
 
   page?.addEventListener("visibilitychange", onVisibility);
+  // A page that stays visible through a sleep gets no `visibilitychange`.
+  view?.addEventListener("pageshow", update);
+  view?.addEventListener("focus", update);
   try {
     update();
   } catch (error) {
