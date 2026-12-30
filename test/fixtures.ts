@@ -30,8 +30,8 @@ export const SEASONAL = {
   },
 } satisfies ScheduleDefinition;
 
-/** The shop of the live-status tests; 2027-01-04 is a Monday, at +01:00 there. */
 const DAYTIME = ["09:00-18:00"] as const;
+/** The shop of the live-status tests; 2027-01-04 is a Monday, at +01:00 there. */
 export const bikeShopDef = {
   timeZone: STOCKHOLM,
   week: {

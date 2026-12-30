@@ -81,6 +81,13 @@ describe("openStatus", () => {
     expect(status.nextUpdate).toEqual(at("2027-01-04T23:00Z"));
   });
 
+  it("updates six days before a change, when its date turns into a weekday", () => {
+    const mondays = { timeZone: STOCKHOLM, week: { mon: ["09:00-18:00"] } } as const;
+    const status = openStatus(mondays, { at: monday("19:00") });
+    expect(status.change?.at).toEqual(at("2027-01-11T09:00+01:00"));
+    expect(status.nextUpdate).toEqual(at("2027-01-05T00:00+01:00"));
+  });
+
   it("has nothing to update for a place that never closes", () => {
     const day = ["00:00-24:00"] as const;
     const status = openStatus(
@@ -139,6 +146,17 @@ describe("openStatus", () => {
       expect(call).toThrow(TypeError);
       expect(call).toThrow(option);
     }
+  });
+
+  it.each([
+    [{ minutes: "30" }, "got minutes: a string"],
+    [{ hours: -1 }, "got hours: -1"],
+    [{ minutes: Number.NaN }, "got minutes: NaN"],
+  ])("says what the parts of a soon length must be, for %o", (soon, got) => {
+    const call = (): unknown =>
+      openStatus(shop, { at: monday("10:00"), closingSoon: soon as never });
+    expect(call).toThrow("each part must be a finite number of 0 or more");
+    expect(call).toThrow(got);
   });
 
   it("updates at the place's midnights across a clock change", () => {

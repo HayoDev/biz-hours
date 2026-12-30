@@ -100,12 +100,14 @@ export function toOpeningHours(hours: HoursInput): OpeningHours {
 function lengthOf(soon: Soon | undefined, name: "closingSoon" | "openingSoon"): number {
   if (soon === undefined) return 0;
   const refuse = (got: string): TypeError =>
-    new TypeError(`${name} must be a duration such as { minutes: 30 }, got ${got}`);
-  if (typeof soon !== "object" || soon === null) throw refuse(describeValue(soon));
+    new TypeError(`${name} must be a duration such as { minutes: 30 }${got}`);
+  if (typeof soon !== "object" || soon === null) throw refuse(`, got ${describeValue(soon)}`);
   const part = (key: "hours" | "minutes"): number => {
     const value = soon[key] ?? 0;
     if (Number.isFinite(value) && value >= 0) return value;
-    throw refuse(`${key}: ${String(value)}`);
+    // A number says more as itself than as "a number".
+    const got = typeof value === "number" ? String(value) : describeValue(value);
+    throw refuse(`; each part must be a finite number of 0 or more, got ${key}: ${got}`);
   };
   // Whole, so that the moment the period starts survives being held in a `Date`.
   return Math.round(part("hours") * 3_600_000 + part("minutes") * 60_000);
