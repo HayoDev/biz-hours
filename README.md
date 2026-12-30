@@ -106,7 +106,7 @@ The default texts, with times on the clock of the place, not the visitor's:
 | Closed, opens later today               | Closed · opens at 9:00 AM           |
 | Within `openingSoon`                    | Opening soon · 9:00 AM              |
 | Closed, opens tomorrow                  | Closed · opens tomorrow at 9:00 AM  |
-| Closed, opens within a week             | Closed · opens Monday at 9:00 AM    |
+| Closed, opens 2 to 6 days from today    | Closed · opens Monday at 9:00 AM    |
 | Closed, opens later than that           | Closed · opens January 7 at 9:00 AM |
 | Open, with no closing within 366 days   | Open 24 hours                       |
 | Closed, with no opening within 366 days | Closed                              |
@@ -388,16 +388,20 @@ event statuschange, detail: { status: OpenStatus, label: string }
 
 - Importing the module registers the tag. On a server, importing it does not throw.
 - The schedule is the `hours` property, or else the JSON in a `script[type="application/json"]`
-  child. Changing either updates the label.
+  child. Setting the property, or changing the JSON while the property is not set, updates the label.
 - A schedule that is missing or broken leaves the inside of the tag as it was, and the problem is
   logged to the console. A schedule set in a later task, such as after a `fetch`, logs
   `no schedule` once and then works.
-- A bad `closing-soon`, `opening-soon` or `locale` value is logged, not thrown.
+- A bad `closing-soon`, `opening-soon` or `locale` value is logged, not thrown. A bad
+  `closing-soon` or `opening-soon` is ignored and the live label still shows; an invalid `locale`
+  shows the fallback.
 - A language other than English needs all six `text-*` attributes. When you change the language of
   a tag that is on the page, set the phrases before `locale`; otherwise it logs the missing ones and
   shows the fallback until they are there.
 - `statuschange` bubbles. It fires when the state, `nextUpdate` or the label differs from the last
-  event of that tag.
+  event of that tag, and again when the tag is put back on the page or recovers from the fallback.
+  The first event fires as soon as the tag starts, so add the listener on `document` before the
+  script loads.
 - If code on the page rewrites the content of the tag, the tag writes its label again, once. Should
   that be rewritten too, as a page translator may do, it stays until the next status.
 - The tag and the script file need Chrome or Edge 93, Firefox 92, Safari 15.4, or later.
