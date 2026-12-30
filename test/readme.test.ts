@@ -29,11 +29,11 @@ const tsBlocks = (text: string): string[] =>
 const readmeBlocks = tsBlocks(readme);
 const IMPORT = /^import .* from "biz-hours(?:\/format|\/schema-org|\/status)?";$/gm;
 
-/** The opening fences that are neither run (`ts`) nor left out on purpose. */
+/** The opening fences that are neither run (`ts`, and `tsx` in the browser tests) nor left out on purpose. */
 function unknownFences(text: string): string[] {
   const fences = text.match(/^[ \t]*(```|~~~).*$/gm) ?? [];
   // Fences open and close in turn, so every other one opens a block.
-  return fences.filter((line, i) => i % 2 === 0 && !/^```(ts|bash|text|html)$/.test(line));
+  return fences.filter((line, i) => i % 2 === 0 && !/^```(ts|tsx|bash|text|html)$/.test(line));
 }
 
 /** The entry point that each function is exported from. */

@@ -30,6 +30,7 @@
       "includes": [
         "examples/*/*.svelte",
         "examples/*/*.vue",
+        "examples/*/*.astro",
         "test/browser/tag/*.svelte",
         "test/browser/tag/*.vue"
       ],

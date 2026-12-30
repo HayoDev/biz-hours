@@ -10,6 +10,8 @@ the server in each framework, hydrate it with the tag registered before and afte
 framework replace what is inside the tag. They use Angular 22, Preact 11, React 19, Solid 2,
 Svelte 5 and Vue 3.5.
 
+Want your own markup, or the status as data? Go to [a label of your own](#a-label-of-your-own).
+
 The tag never changes what is inside it, so you can put any markup of the framework there.
 
 A page that is rendered in the browser only can also set the `hours` property to the schedule as an
@@ -48,6 +50,35 @@ const hours = JSON.stringify({
 export class ShopStatus {
   protected readonly hours = hours;
 }
+```
+
+## Astro
+
+The hours are worked out when the page is built or rendered, and the script keeps the label current
+in the browser. No framework component is needed. Tried by hand with Astro 7.5.
+
+```astro
+---
+const hours = JSON.stringify({
+  timeZone: "Europe/Stockholm",
+  week: {
+    mon: ["09:00-18:00"],
+    tue: ["09:00-18:00"],
+    wed: ["09:00-18:00"],
+    thu: ["09:00-18:00"],
+    fri: ["09:00-18:00"],
+    sat: ["10:00-14:00"],
+  },
+});
+---
+
+<open-status hours={hours} closing-soon="30">
+  Opening hours: Monday to Friday 09:00–18:00, Saturday 10:00–14:00
+</open-status>
+
+<script>
+  import "biz-hours/element";
+</script>
 ```
 
 ## Preact
@@ -128,6 +159,17 @@ export function ShopStatus() {
   );
 }
 ```
+
+### Next.js
+
+The component above works as it is, in a page of the `app` folder. `"use client"` is needed, as the
+import registers the tag in the browser; the tag and its hours are still in the HTML from the
+server. Tried by hand with Next.js 16.5.
+
+### React Router and Remix
+
+The component above works as it is, without `"use client"`. Tried by hand with React Router 8.5 in
+framework mode, which is what became of Remix 2. Remix 3 does not use React and has not been tried.
 
 ## Solid
 
@@ -223,6 +265,16 @@ const hours = JSON.stringify({
 </template>
 ```
 
+### Nuxt
+
+The component is the same. The setting goes in `nuxt.config.ts`. Tried by hand with Nuxt 4.7.
+
+```ts
+export default defineNuxtConfig({
+  vue: { compilerOptions: { isCustomElement: (tag) => tag === "open-status" } },
+});
+```
+
 ## A label of your own
 
 To write the label yourself, or to use the status as data, call `watchStatus` from
@@ -255,6 +307,9 @@ export function ShopStatus() {
   return <p>{label}</p>;
 }
 ```
+
+`status` also has the parts, for markup of your own: `state` (such as `"closing-soon"`), `isOpen`, and
+`change`, with the `type` and the moment (`at`) of the next opening or closing.
 
 The label is empty on the server and in the first browser render, so a cached page never shows a
 wrong status and hydration matches. The schedule and the options are constants outside the component;
