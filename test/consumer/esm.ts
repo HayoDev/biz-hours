@@ -1,5 +1,6 @@
 // A consumer project that imports the built package as ESM, with no Temporal types.
 import { openingHours, type ScheduleDefinition } from "biz-hours";
+import type { OpenStatusElement } from "biz-hours/element";
 import { formatWeek } from "biz-hours/format";
 import { toSchemaOrg } from "biz-hours/schema-org";
 import { type OpenStatus, openStatus, statusText, watchStatus } from "biz-hours/status";
@@ -31,3 +32,6 @@ export const stop: () => void = watchStatus(def, {}, (next) => {
 });
 // @ts-expect-error a watch is always about now
 watchStatus(def, { at: 0 }, () => {});
+export const tagHours = (tag: OpenStatusElement): void => {
+  tag.hours = hours;
+};

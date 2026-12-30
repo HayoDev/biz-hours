@@ -1,6 +1,7 @@
 // Loads the built package as ESM and runs each entry point once; a failure exits non-zero.
 import assert from "node:assert/strict";
 import { openingHours } from "biz-hours";
+import { OpenStatusElement } from "biz-hours/element";
 import { formatWeek } from "biz-hours/format";
 import { toSchemaOrg } from "biz-hours/schema-org";
 import { openStatus, statusText, watchStatus } from "biz-hours/status";
@@ -18,3 +19,5 @@ assert.equal(statusText(openStatus(hours, { at })), "Open · closes at 6:00 PM")
 const seen = [];
 watchStatus(def, {}, (status) => seen.push(status.timeZone))();
 assert.deepEqual(seen, ["Europe/Stockholm"]);
+// Importing the tag where there is no `HTMLElement` registers nothing and throws nothing.
+assert.equal(typeof OpenStatusElement, "function");

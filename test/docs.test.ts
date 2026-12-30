@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 // Reads the built type definitions, so it skips itself without a build; `npm run check:docs` must
 // not let it.
 const dist = new URL("../dist/", import.meta.url);
-const entries = ["index", "format", "schema-org", "status"];
+const entries = ["index", "format", "schema-org", "status", "element"];
 const built = entries.every((name) => existsSync(new URL(`${name}.d.mts`, dist)));
 
 it("has a build when it is required", () => {

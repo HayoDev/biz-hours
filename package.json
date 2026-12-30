@@ -20,7 +20,9 @@
     "type": "git",
     "url": "git+https://github.com/HayoDev/biz-hours.git"
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/element.*"
+  ],
   "engines": {
     "node": ">=20"
   },
@@ -33,17 +35,18 @@
   },
   "scripts": {
     "build": "tsdown",
-    "test": "vitest run",
-    "test:temporal": "REQUIRE_TEMPORAL=1 vitest run",
-    "test:tz": "TZ=Pacific/Auckland vitest run",
+    "test": "vitest run --project node",
+    "test:browser": "npm run build && vitest run --project browser",
+    "test:temporal": "REQUIRE_TEMPORAL=1 vitest run --project node",
+    "test:tz": "TZ=Pacific/Auckland vitest run --project node",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.src.json && tsc --noEmit -p test/temporal",
     "lint": "biome check .",
     "check:workflows": "sh scripts/check-workflows.sh",
-    "check": "npm run lint && npm run check:workflows && npm run typecheck && npm test && npm run test:tz && npm run build && npm run check:package && npm run check:types && npm run check:smoke && npm run check:docs && npm run size",
+    "check": "npm run lint && npm run check:workflows && npm run typecheck && npm test && npm run test:tz && npm run build && npm run test:browser && npm run check:package && npm run check:types && npm run check:smoke && npm run check:docs && npm run size",
     "check:package": "publint && attw --pack . --profile node16",
     "check:types": "tsc -p test/consumer",
     "check:smoke": "node test/consumer/smoke.mjs && node test/consumer/smoke.cjs",
-    "check:docs": "REQUIRE_DIST=1 vitest run test/docs.test.ts",
+    "check:docs": "REQUIRE_DIST=1 vitest run --project node test/docs.test.ts",
     "size": "size-limit"
   },
   "devDependencies": {
@@ -51,7 +54,9 @@
     "@biomejs/biome": "^2.6.12",
     "@size-limit/preset-small-lib": "^14.3.0",
     "@types/node": "^26.6.12",
+    "@vitest/browser-playwright": "^5.1.2",
     "fast-check": "^5.0.1",
+    "playwright": "^1.66.1",
     "publint": "^0.3.25",
     "size-limit": "^14.3.0",
     "tsdown": "^0.23.13",
@@ -65,6 +70,10 @@
     ".": {
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs"
+    },
+    "./element": {
+      "import": "./dist/element.mjs",
+      "require": "./dist/element.cjs"
     },
     "./format": {
       "import": "./dist/format.mjs",

@@ -1,6 +1,7 @@
 // Loads the built package from CommonJS and runs each entry point once; a failure exits non-zero.
 const assert = require("node:assert/strict");
 const { openingHours } = require("biz-hours");
+const { OpenStatusElement } = require("biz-hours/element");
 const { formatWeek } = require("biz-hours/format");
 const { toSchemaOrg } = require("biz-hours/schema-org");
 const { openStatus, statusText, watchStatus } = require("biz-hours/status");
@@ -18,3 +19,5 @@ assert.equal(statusText(openStatus(hours, { at })), "Open · closes at 6:00 PM")
 const seen = [];
 watchStatus(def, {}, (status) => seen.push(status.timeZone))();
 assert.deepEqual(seen, ["Europe/Stockholm"]);
+// Importing the tag where there is no `HTMLElement` registers nothing and throws nothing.
+assert.equal(typeof OpenStatusElement, "function");
