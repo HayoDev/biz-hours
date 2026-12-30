@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0](https://github.com/HayoDev/biz-hours/compare/v0.3.0...v0.4.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* one way to write the open-status tag, on any page and in any framework ([#13](https://github.com/HayoDev/biz-hours/issues/13))
+
+### Features
+
+* one way to write the open-status tag, on any page and in any framework ([#13](https://github.com/HayoDev/biz-hours/issues/13)) ([8e1a9ac](https://github.com/HayoDev/biz-hours/commit/8e1a9ac9e41e6736051207ff74a3bdd827184b4c))
+
 ## [0.3.0](https://github.com/HayoDev/biz-hours/compare/v0.2.1...v0.3.0) (2026-12-30)
 
 
