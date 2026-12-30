@@ -1,5 +1,7 @@
-<script lang="ts">
-const bikeShop = {
+<script setup lang="ts">
+import "biz-hours/element";
+
+const hours = JSON.stringify({
   timeZone: "Europe/Stockholm",
   week: {
     mon: ["09:00-18:00"],
@@ -9,25 +11,11 @@ const bikeShop = {
     fri: ["09:00-18:00"],
     sat: ["10:00-14:00"],
   },
-} as const;
-const options = { closingSoon: { minutes: 30 } };
-</script>
-
-<script setup lang="ts">
-import { statusText, watchStatus } from "biz-hours/status";
-import { onMounted, onUnmounted, ref } from "vue";
-
-const label = ref("");
-let stop: (() => void) | undefined;
-
-onMounted(() => {
-  stop = watchStatus(bikeShop, options, (status) => {
-    label.value = statusText(status);
-  });
 });
-onUnmounted(() => stop?.());
 </script>
 
 <template>
-  <p>{{ label }}</p>
+  <open-status :hours="hours" closing-soon="30">
+    Opening hours: Monday to Friday 09:00–18:00, Saturday 10:00–14:00
+  </open-status>
 </template>

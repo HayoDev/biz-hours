@@ -20,10 +20,10 @@ export default defineConfig({
       {
         // The Solid, Svelte and Vue files are compiled for their mount tests.
         plugins: [
-          // Only the Solid file: the other `.tsx` files are React and Preact.
+          // Only the Solid files: the other `.tsx` files are React and Preact.
           // Compiled so that it can also hydrate server HTML.
           solid({
-            include: "test/browser/tag/*.solid.tsx",
+            include: ["test/browser/tag/*.solid.tsx", "examples/frameworks/solid.tsx"],
             refresh: false,
             solid: { generate: "dom", hydratable: true },
           }),

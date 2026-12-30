@@ -15,10 +15,10 @@ const SHOWN = [
   "angular.ts",
   "preact.tsx",
   "react.tsx",
-  "react-tag.tsx",
   "solid.tsx",
   "svelte.svelte",
   "vue.vue",
+  "own-label.tsx",
 ];
 
 describe("framework examples", () => {
@@ -38,7 +38,10 @@ describe("framework examples", () => {
       id: "shop",
       ssr,
       ssrCssVars: [],
-      compilerOptions: { bindingMetadata: script.bindings },
+      compilerOptions: {
+        bindingMetadata: script.bindings,
+        isCustomElement: (tag) => tag === "open-status",
+      },
     });
     expect(template.errors).toEqual([]);
     expect(template.tips).toEqual([]);
@@ -51,7 +54,7 @@ describe("framework examples", () => {
     expect(blocks.map((match) => match[1])).toEqual(files);
   });
 
-  it("are listed by framework, in alphabetical order", () => {
+  it("are listed by framework in alphabetical order, then the label of your own", () => {
     const headings = [...read("../docs/frameworks.md").matchAll(/^## (.*)$/gm)];
     expect(headings.map((match) => match[1])).toEqual([
       "Angular",
@@ -60,6 +63,7 @@ describe("framework examples", () => {
       "Solid",
       "Svelte",
       "Vue",
+      "A label of your own",
     ]);
   });
 });

@@ -9,6 +9,6 @@
       "biz-hours/element": ["../../src/element.ts"]
     }
   },
-  "include": ["*.ts", "*.tsx", "../../test/browser/*.test.tsx"],
+  "include": ["*.ts", "*.tsx", "../../test/browser/*.test.tsx", "../../test/browser/shims.d.ts"],
   "exclude": []
 }

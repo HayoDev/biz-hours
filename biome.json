@@ -36,10 +36,6 @@
       "linter": {
         "rules": { "correctness": { "noUnusedVariables": "off", "noUnusedImports": "off" } }
       }
-    },
-    {
-      "includes": ["examples/frameworks/react-tag.tsx"],
-      "linter": { "rules": { "security": { "noDangerouslySetInnerHtml": "off" } } }
     }
   ]
 }

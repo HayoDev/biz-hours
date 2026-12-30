@@ -69,6 +69,12 @@ function importProblems(block: string): string[] {
 const plain = (text: string | undefined): string => (text ?? "").replace(/\s/g, " ");
 
 describe("README examples", () => {
+  it("give the tag a valid schedule", () => {
+    const written = [...readme.matchAll(/hours='([^']*)'/g)].map((match) => match[1] ?? "");
+    expect(written.length).toBeGreaterThan(0);
+    for (const json of written) expect(validate(JSON.parse(json))).toEqual([]);
+  });
+
   it("are all run by this file, word for word", () => {
     const copies = [
       ...read("./readme.test.ts").matchAll(/^ *\/\/ readme\n([\s\S]*?)\/\/ readme end$/gm),

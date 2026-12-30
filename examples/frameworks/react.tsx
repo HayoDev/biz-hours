@@ -1,8 +1,19 @@
 "use client";
-import { statusText, watchStatus } from "biz-hours/status";
-import { useEffect, useState } from "react";
+import "biz-hours/element";
+import type { DetailedHTMLProps, HTMLAttributes } from "react";
 
-const bikeShop = {
+declare module "react" {
+  namespace JSX {
+    interface IntrinsicElements {
+      "open-status": DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement> & {
+        hours?: string;
+        "closing-soon"?: string;
+      };
+    }
+  }
+}
+
+const hours = JSON.stringify({
   timeZone: "Europe/Stockholm",
   week: {
     mon: ["09:00-18:00"],
@@ -12,13 +23,12 @@ const bikeShop = {
     fri: ["09:00-18:00"],
     sat: ["10:00-14:00"],
   },
-} as const;
-const options = { closingSoon: { minutes: 30 } };
+});
 
 export function ShopStatus() {
-  const [label, setLabel] = useState<string | null>(null);
-
-  useEffect(() => watchStatus(bikeShop, options, (status) => setLabel(statusText(status))), []);
-
-  return <p>{label}</p>;
+  return (
+    <open-status hours={hours} closing-soon="30" suppressHydrationWarning>
+      Opening hours: Monday to Friday 09:00–18:00, Saturday 10:00–14:00
+    </open-status>
+  );
 }

@@ -1,7 +1,7 @@
-import { afterNextRender, Component, DestroyRef, inject, signal } from "@angular/core";
-import { statusText, watchStatus } from "biz-hours/status";
+import { Component, CUSTOM_ELEMENTS_SCHEMA } from "@angular/core";
+import "biz-hours/element";
 
-const bikeShop = {
+const hours = JSON.stringify({
   timeZone: "Europe/Stockholm",
   week: {
     mon: ["09:00-18:00"],
@@ -11,23 +11,17 @@ const bikeShop = {
     fri: ["09:00-18:00"],
     sat: ["10:00-14:00"],
   },
-} as const;
-const options = { closingSoon: { minutes: 30 } };
+});
 
 @Component({
   selector: "shop-status",
-  template: "<p>{{ label() }}</p>",
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
+  template: `
+    <open-status [attr.hours]="hours" closing-soon="30">
+      Opening hours: Monday to Friday 09:00–18:00, Saturday 10:00–14:00
+    </open-status>
+  `,
 })
 export class ShopStatus {
-  protected readonly label = signal("");
-
-  constructor() {
-    const destroyRef = inject(DestroyRef);
-    // Runs in the browser only, so the server renders no status.
-    afterNextRender(() => {
-      destroyRef.onDestroy(
-        watchStatus(bikeShop, options, (status) => this.label.set(statusText(status))),
-      );
-    });
-  }
+  protected readonly hours = hours;
 }
