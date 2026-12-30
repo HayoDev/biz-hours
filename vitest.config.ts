@@ -17,8 +17,14 @@ export default defineConfig({
         },
       },
       {
-        // The Svelte and Vue examples are compiled for their mount tests.
-        plugins: [svelte({ configFile: false }), vue()],
+        // The Svelte and Vue files are compiled for their mount tests.
+        plugins: [
+          svelte({ configFile: false }),
+          // Without this, Vue takes `<open-status>` for a component of its own and warns.
+          vue({
+            template: { compilerOptions: { isCustomElement: (tag) => tag === "open-status" } },
+          }),
+        ],
         // The framework examples import the package by name; here that is the source.
         resolve: {
           alias: {
