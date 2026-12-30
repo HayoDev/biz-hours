@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>biz-hours: opening hours for any website</title>
+<meta name="description" content="Show whether a place is open right now, on any website. Type your hours, move the clock, copy the tag.">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "biz-hours": "https://cdn.jsdelivr.net/npm/biz-hours@0.4.0/dist/index.mjs",
+  "biz-hours/status": "https://cdn.jsdelivr.net/npm/biz-hours@0.4.0/dist/status.mjs"
+} }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/biz-hours@0.4.0/dist/open-status.js" defer></script>
+<script type="module" src="demo.js"></script>
+</head>
+<body>
+<header class="street" id="street">
+  <nav>
+    <strong>biz-hours</strong>
+    <span><a href="https://github.com/HayoDev/biz-hours">GitHub</a> <a href="https://www.npmjs.com/package/biz-hours">npm</a></span>
+  </nav>
+
+  <div class="front">
+    <div>
+      <h1>Opening hours for any website</h1>
+      <p class="when" id="when">Sunday 01:00</p>
+      <p class="status" id="status">Open · closes at 2:00 AM</p>
+      <p class="naive" id="naive"></p>
+    </div>
+    <svg class="sign" id="sign" viewBox="50 25 330 340" role="img" aria-label="Neon sign of a noodle bowl, lit while the place is open">
+      <g class="red"><path d="M70 210H340Q336 300 262 330H148Q74 300 70 210Z"/><path d="M150 348H260"/></g>
+      <g class="amber"><path d="M112 210Q112 172 140 172T168 210M168 210Q168 160 198 160T228 210M228 210Q228 176 252 176T276 210"/></g>
+      <g class="coral"><path d="M238 150L330 42M262 160L362 62"/></g>
+      <g class="pink"><path d="M128 140Q112 120 128 100T128 60M184 128Q168 108 184 88T184 48"/></g>
+    </svg>
+  </div>
+
+  <div class="week">
+    <div class="days" id="days" aria-hidden="true"></div>
+    <div class="track"><div id="bars" aria-hidden="true"></div>
+      <input type="range" id="clock" min="0" max="10079" step="5" value="8700" aria-label="Time of the week">
+    </div>
+    <div class="jumps" id="jumps">
+      <span>Drag the clock, or go to</span>
+      <button type="button" data-go="late">after midnight</button>
+      <button type="button" data-go="soon">just before closing</button>
+      <button type="button" data-go="closed">a closed day</button>
+      <button type="button" data-go="now">right now</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hours" aria-labelledby="h-hours">
+    <h2 id="h-hours">Now put in your own hours</h2>
+    <p>Write them the way your sign does. Leave a closed day empty, and use a comma for a break.</p>
+    <form id="form" autocomplete="off">
+      <div id="rows"></div>
+      <label class="wide">Time zone <select id="zone"></select></label>
+      <label class="wide">Closed on a date <input type="date" id="holiday"></label>
+    </form>
+  </section>
+
+  <section class="copy" aria-labelledby="h-copy">
+    <h2 id="h-copy">Copy it into your site</h2>
+    <fieldset class="tabs" id="tabs" aria-label="Where you will use it">
+      <button type="button" data-tab="html" aria-pressed="true">HTML</button>
+      <button type="button" data-tab="wordpress" aria-pressed="false">WordPress</button>
+      <button type="button" data-tab="react" aria-pressed="false">React</button>
+      <button type="button" data-tab="vue" aria-pressed="false">Vue</button>
+    </fieldset>
+    <p id="note"></p>
+    <pre><code id="code"></code></pre>
+    <div class="actions"><button type="button" id="copy">Copy code</button>
+      <a href="https://github.com/HayoDev/biz-hours/blob/main/docs/frameworks.md">Angular, Preact, Solid and Svelte</a></div>
+    <p class="live">That tag, running here now: <open-status id="live" closing-soon="30" hours='{"timeZone":"Europe/Stockholm","week":{"wed":["17:00-23:00"],"thu":["17:00-23:00"],"fri":["17:00-01:00"],"sat":["18:00-02:00"]}}'>Opening hours: Wed 17:00–23:00; Thu 17:00–23:00; Fri 17:00–01:00; Sat 18:00–02:00</open-status></p>
+  </section>
+
+  <section class="more" aria-labelledby="h-more">
+    <h2 id="h-more">The same hours also answer</h2>
+    <dl id="more"></dl>
+    <p><a href="https://github.com/HayoDev/biz-hours#readme">Read the full guide on GitHub</a></p>
+  </section>
+</main>
+<footer>Free and open source, MIT licence. This page stores nothing and tracks nobody.</footer>
+</body>
+</html>
