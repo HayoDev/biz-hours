@@ -62,7 +62,10 @@ export interface OpenStatus {
   isOpen: boolean;
   /** Equal to `hours.nextChange(at)`, with `at` as a `Date`. */
   change: Change<Date> | null;
-  /** When to ask again, as the status or the day of the change may differ then; `null` if never. */
+  /**
+   * When to ask again, as the status or the day of the change may differ then; `null` if never, or
+   * if the next change is more than 366 days ahead.
+   */
   nextUpdate: Date | null;
   /** The moment the status is for. */
   at: Date;

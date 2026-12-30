@@ -32,7 +32,8 @@ export type WatchOptions = Omit<StatusOptions, "at">;
 /**
  * Calls `callback` with the status now, before returning, and again each time the state or the next
  * update differs, also after the page was hidden. Returns the function that stops the watch. Throws
- * what `openStatus` throws.
+ * what `openStatus` throws. A timer stays active until the returned function is called, even for
+ * hours that never change, which keeps a Node process alive.
  *
  * @example
  * import { statusText, watchStatus } from "biz-hours/status";

@@ -272,6 +272,25 @@ describe("watchStatus", () => {
     expect(page.listeners.size).toBe(0);
   });
 
+  it("keeps watching when a later callback throws", () => {
+    const failure = new Error("no element to write to");
+    const { callback } = watch();
+    callback.mockImplementationOnce(() => {
+      throw failure;
+    });
+    expect(() => advanceTo(monday("18:00"))).toThrow(failure);
+    expect(vi.getTimerCount()).toBe(1);
+    advanceTo(january(5, "09:00"));
+    expect(callback.mock.lastCall?.[0].state).toBe("open");
+  });
+
+  it("is about now, also when JavaScript passes an `at`", () => {
+    const { callback, last } = watch(shop, { at: monday("10:00") });
+    advanceTo(monday("18:00"));
+    expect(callback).toHaveBeenCalledTimes(2);
+    expect(last()?.state).toBe("closed");
+  });
+
   it("refuses a soon length that is no duration", () => {
     const page = usePage();
     expect(() => watch(shop, { closingSoon: { minutes: -5 } })).toThrow(TypeError);
