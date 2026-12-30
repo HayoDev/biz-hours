@@ -6,6 +6,11 @@ export const tagHours = (tag: OpenStatusElement, hours: ScheduleDefinition): voi
   tag.hours = hours;
 };
 
+export const tagText = (tag: OpenStatusElement, json: string): string | null => {
+  tag.hours = json;
+  return tag.label;
+};
+
 document.addEventListener("statuschange", (event) => {
   const { status, label } = event.detail;
   console.log(status.state, label);

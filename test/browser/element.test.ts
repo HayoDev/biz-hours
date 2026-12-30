@@ -42,13 +42,16 @@ function spec(attributes: Attributes = {}, def: unknown = bikeShopDef): OpenStat
   return document.body.querySelector("open-status") as OpenStatusElement;
 }
 
-/** The text of the tag, without its schedule. */
-const shown = (el: Element): string =>
-  [...el.childNodes]
+/** What the tag draws: the label, or else its children without the schedule. */
+function shown(el: Element): string {
+  const root = el.shadowRoot;
+  if (root && !root.querySelector("slot")) return root.textContent ?? "";
+  return [...el.childNodes]
     .filter((node) => node.nodeName !== "SCRIPT")
     .map((node) => node.textContent)
     .join("")
     .trim();
+}
 
 const scriptIn = (el: Element): HTMLScriptElement =>
   el.querySelector("script") as HTMLScriptElement;
@@ -86,14 +89,33 @@ describe("<open-status>", () => {
   it("shows the status of the JSON child in place of the fallback", () => {
     const el = spec();
     expect(shown(el)).toBe(OPEN);
-    // What the visitor sees, which is what `innerText` gives and `textContent` does not.
-    // biome-ignore lint/performance/useDomNodeTextContent: the text the visitor sees is meant
-    expect(el.innerText).toBe(OPEN);
+    expect(el.label).toBe(OPEN);
     expect(el.getAttribute("state")).toBe("open");
-    expect(scriptIn(el)).not.toBeNull();
-    expect(el.childNodes).toHaveLength(2);
-    expect(el.textContent).not.toContain(FALLBACK);
     expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it("never touches its children", async () => {
+    const el = mount(`${scriptOf(bikeShopDef)}<b>Opening</b> hours`);
+    const children = [...el.childNodes];
+    const html = el.innerHTML;
+    advanceTo("2027-01-04T18:00+01:00");
+    el.hours = { timeZone: STOCKHOLM, week: { mon: ["9-5"] } } as never;
+    el.hours = null;
+    await observed();
+    expect([...el.childNodes]).toEqual(children);
+    expect(el.innerHTML).toBe(html);
+  });
+
+  it("draws the label with the colour and font of the tag, and the fallback when it has none", () => {
+    const el = mount(`<b>${FALLBACK}</b>`, { hours: JSON.stringify(bikeShopDef) });
+    const inside = el.firstElementChild as Element;
+    const width = (): number => el.getBoundingClientRect().width;
+    expect(inside.getClientRects()).toHaveLength(0);
+    const narrow = width();
+    el.style.fontSize = "40px";
+    expect(width()).toBeGreaterThan(narrow);
+    el.removeAttribute("hours");
+    expect(inside.getClientRects().length).toBeGreaterThan(0);
   });
 
   it("updates itself", () => {
@@ -138,6 +160,62 @@ describe("<open-status>", () => {
     el.hours = bikeShopDef;
     expect(shown(el)).toBe(OPEN);
     expect(el.hours).toBe(bikeShopDef);
+  });
+
+  it("takes JSON text as the hours attribute, and follows its changes", () => {
+    const el = mount(FALLBACK, { hours: JSON.stringify(bikeShopDef) });
+    expect(shown(el)).toBe(OPEN);
+    expect(el.hours).toBeNull();
+    el.setAttribute("hours", JSON.stringify(NEVER_OPEN));
+    expect(shown(el)).toBe("Closed");
+    expect(vi.getTimerCount()).toBe(1);
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it("takes JSON text as the hours property", () => {
+    const el = mount(FALLBACK);
+    el.hours = JSON.stringify(bikeShopDef);
+    expect(shown(el)).toBe(OPEN);
+    expect(el.hours).toBe(JSON.stringify(bikeShopDef));
+  });
+
+  it("puts the property before the attribute, and the attribute before the JSON child", () => {
+    const zone = (timeZone: string) => ({ ...bikeShopDef, timeZone });
+    const el = mount(scriptOf(NEVER_OPEN), { hours: JSON.stringify(zone("America/New_York")) });
+    expect(shown(el)).toBe("Closed · opens at 9:00 AM");
+    el.hours = JSON.stringify(bikeShopDef);
+    expect(shown(el)).toBe(OPEN);
+    el.hours = null;
+    expect(shown(el)).toBe("Closed · opens at 9:00 AM");
+    el.removeAttribute("hours");
+    expect(shown(el)).toBe("Closed");
+  });
+
+  it.each(["", "  "])("counts hours=%j as absent, as an empty CMS field gives", async (blank) => {
+    const el = mount(FALLBACK, { hours: blank });
+    await observed();
+    expect(shown(el)).toBe(FALLBACK);
+    expect(logged()).toHaveLength(1);
+    expect(logged()[0]).toContain("no schedule");
+    const other = mount(scriptOf(bikeShopDef), { hours: blank });
+    other.hours = blank;
+    expect(shown(other)).toBe(OPEN);
+  });
+
+  it.each(["{", "[object Object]"])("says so for hours=%j, and does not read on", async (bad) => {
+    const el = mount(scriptOf(bikeShopDef) + FALLBACK, { hours: bad });
+    await observed();
+    expect(shown(el)).toBe(FALLBACK);
+    expect(el.label).toBeNull();
+    expect(logged()).toHaveLength(1);
+    expect(logged()[0]).toContain("not valid JSON");
+  });
+
+  it("says where a schedule in the hours attribute is broken", () => {
+    const def = { timeZone: STOCKHOLM, week: { mon: ["9-5"] } };
+    const el = mount(FALLBACK, { hours: JSON.stringify(def) });
+    expect(shown(el)).toBe(FALLBACK);
+    expect(logged()[0]).toContain("week.mon[0]");
   });
 
   it("takes an openingHours object as the hours property", () => {
@@ -257,6 +335,7 @@ describe("<open-status>", () => {
     scriptIn(el).textContent = "{ not JSON";
     await observed();
     expect(shown(el)).toBe(FALLBACK);
+    expect(el.label).toBeNull();
     expect(el.hasAttribute("state")).toBe(false);
     expect(logged()[0]).toContain("JSON");
     expect(vi.getTimerCount()).toBe(0);
@@ -287,7 +366,7 @@ describe("<open-status>", () => {
     document.dispatchEvent(new Event("DOMContentLoaded"));
     await observed();
     expect(logged()).toHaveLength(1);
-    expect(logged()[0]).toContain('<script type="application/json">');
+    expect(logged()[0]).toContain("no schedule");
     expect(shown(el)).toBe(FALLBACK);
   });
 
@@ -415,134 +494,17 @@ describe("<open-status>", () => {
     expect(logged()).toHaveLength(1);
   });
 
-  describe("when another script answers every rewrite", () => {
-    /** Ends the other script, so that a tag that never gives up fails the test and does not hang. */
-    const LIMIT = 500;
-
-    /** Runs `act` after every change in the tag, as a page translator does; returns the count. */
-    function compete(el: Element, act: () => void) {
-      const count = { runs: 0, stop: () => observer.disconnect() };
-      const observer = new MutationObserver(() => {
-        if (count.runs === LIMIT) return;
-        count.runs += 1;
-        act();
-      });
-      observer.observe(el, { childList: true, characterData: true, subtree: true });
-      return count;
-    }
-
-    /** Resolves only once the page gets to run its next task. */
-    const nextTask = (): Promise<void> =>
-      new Promise((resolve) => {
-        const channel = new MessageChannel();
-        channel.port1.onmessage = () => resolve();
-        channel.port2.postMessage(null);
-      });
-
-    /** Puts every bare text of the tag in a `<font>`, as page translators do. */
-    function wrap(el: Element): void {
-      for (const node of Array.from(el.childNodes)) {
-        if (node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim()) continue;
-        const font = document.createElement("font");
-        node.replaceWith(font);
-        font.append(node);
-      }
-    }
-
-    it.each<[string, (el: Element) => void]>([
-      ["wraps its text", wrap],
-      [
-        "writes to its text",
-        (el) => {
-          const label = el.firstChild as Text;
-          if (label.data !== "Translated") label.data = "Translated";
-        },
-      ],
-      [
-        "adds its own beside it",
-        (el) => {
-          if (el.lastChild?.nodeName !== "FONT") el.append(document.createElement("font"));
-        },
-      ],
-    ])("gives up on a label when the other %s", async (_what, act) => {
-      const el = spec();
-      await observed();
-      const other = compete(el, () => act(el));
-      el.append(" ");
-      await nextTask();
-      expect(other.runs).toBeLessThan(5);
-      other.stop();
-    });
-
-    const addBeside = (el: Element): void => {
-      if (el.lastChild?.nodeName !== "FONT") el.append(document.createElement("font"));
-    };
-
-    it("gives up also while the page loads, and hides the fallback once it has", async () => {
-      const loaded = loading();
-      const el = spec();
-      await observed();
-      const other = compete(el, () => addBeside(el));
-      el.append(" ");
-      await nextTask();
-      expect(other.runs).toBeLessThan(50);
-      other.stop();
-      el.append(FALLBACK);
-      await observed();
-      loaded();
-      document.dispatchEvent(new Event("DOMContentLoaded"));
-      await observed();
-      expect(shown(el)).toBe(OPEN);
-    });
-
-    it("tries once more with each new status", async () => {
-      const el = spec();
-      const other = compete(el, () => wrap(el));
-      el.append(" ");
-      await nextTask();
-      const before = other.runs;
-      advanceTo("2027-01-04T18:00+01:00");
-      await nextTask();
-      expect(shown(el)).toBe("Closed · opens tomorrow at 9:00 AM");
-      expect(other.runs).toBeGreaterThan(before);
-      expect(other.runs - before).toBeLessThan(5);
-      other.stop();
-    });
-  });
-
-  it("hides each piece of fallback that arrives while the page loads", async () => {
-    loading();
+  it("lets another script rewrite its children, as a page translator does", async () => {
+    const listener = vi.fn();
     const el = spec();
-    for (const piece of ["Opening hours: ", "Monday to Friday"]) {
-      el.append(piece);
-      await observed();
-      expect(shown(el)).toBe(OPEN);
-    }
-  });
-
-  it("hides fallback that arrives after the label was rewritten while the page loads", async () => {
-    loading();
-    const el = spec();
+    el.addEventListener("statuschange", listener);
     await observed();
-    (el.firstChild as Text).data = "Translated";
+    el.lastChild?.replaceWith(document.createElement("font"));
+    const html = el.innerHTML;
     await observed();
-    el.append(FALLBACK);
-    await observed();
+    expect(el.innerHTML).toBe(html);
     expect(shown(el)).toBe(OPEN);
-  });
-
-  it("writes its label again for a rewrite after a load that came in pieces", async () => {
-    const loaded = loading();
-    const el = spec();
-    await observed();
-    el.append(FALLBACK);
-    await observed();
-    loaded();
-    document.dispatchEvent(new Event("DOMContentLoaded"));
-    await observed();
-    el.innerHTML = `${scriptOf(bikeShopDef)}Rewritten`;
-    await observed();
-    expect(shown(el)).toBe(OPEN);
+    expect(listener).not.toHaveBeenCalled();
   });
 
   it("stops when removed, and starts again when put back", () => {
@@ -575,9 +537,8 @@ describe("<open-status>", () => {
     expect(shown(newYork)).toBe("Closed · opens at 9:00 AM");
   });
 
-  it("adds no shadow root, role or live region", () => {
+  it("adds no role, live region or style", () => {
     const el = spec();
-    expect(el.shadowRoot).toBeNull();
     expect(el.getAttribute("role")).toBeNull();
     expect(el.getAttribute("aria-live")).toBeNull();
     expect(el.getAttribute("style")).toBeNull();

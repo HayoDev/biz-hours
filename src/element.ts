@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
-// Entry point `biz-hours/element`: the `<open-status>` tag, which writes the live status of a
-// place into its own children.
+// Entry point `biz-hours/element`: the `<open-status>` tag, which shows the live status of a place.
+// The label is in a shadow root, and the children of the tag are only read: a framework or a page
+// script that wrote them must find them where it left them.
 import type { HoursInput, OpenStatus } from "./open-status";
 import { validate } from "./parse";
 import { openingHours } from "./schedule";
@@ -42,9 +43,10 @@ const Base: typeof HTMLElement =
   typeof HTMLElement === "undefined" ? (class {} as typeof HTMLElement) : HTMLElement;
 
 /**
- * The `<open-status>` tag: shows the status of a place and keeps it current. The schedule is the
- * `hours` property, or else JSON in a `script[type="application/json"]` child. Its other children
- * are the fallback, shown while there is no status. Importing the module registers the tag.
+ * The `<open-status>` tag: shows the status of a place and keeps it current. The schedule is JSON in
+ * the `hours` attribute, or in a `script[type="application/json"]` child; code can set the `hours`
+ * property. The children are the fallback, shown while there is no status. Importing the module
+ * registers the tag.
  *
  * @example
  * import "biz-hours/element";
@@ -56,29 +58,24 @@ const Base: typeof HTMLElement =
  */
 export class OpenStatusElement extends Base {
   static readonly observedAttributes: readonly string[] = [
+    "hours",
     "closing-soon",
     "opening-soon",
     "locale",
     ...Object.keys(PHRASES),
   ];
 
-  #hours: HoursInput | null = null;
+  #hours: HoursInput | string | null = null;
   #connected = false;
   /** Stops the watch that is running. */
   #stop: (() => void) | undefined;
   /** Counts the starts and stops, so that a watch that was overtaken does nothing more. */
   #run = 0;
   #observer: MutationObserver | undefined;
-  /** The one text node of the label; it is a child only while a status is shown. */
-  #label: Text | undefined;
-  /** What was last written to the label; `null` while no status is shown. */
-  #shownText: string | null = null;
+  /** The label; `null` while the fallback is shown. */
+  #label: string | null = null;
   /** What the last `statuschange` told, to not tell it again. */
   #told: string | null = null;
-  /** The children taken out of the document while a status is shown. */
-  #fallback: ChildNode[] = [];
-  /** How often other content was undone for this status; without a limit that may not end. */
-  #undos = 0;
   /** The text of the script when it was last read. */
   #lastText: string | null = null;
   /** Whether something was logged since the last start. */
@@ -86,14 +83,22 @@ export class OpenStatusElement extends Base {
   /** The bad attribute values that have been logged. */
   readonly #refused = new Set<string>();
 
-  /** A definition, an `openingHours` object, or `null` to go back to the JSON child. */
-  get hours(): ScheduleDefinition | OpeningHours | null {
+  /**
+   * A definition, an `openingHours` object or a definition as JSON text. `null` goes back to the
+   * `hours` attribute or the JSON child, which this does not return.
+   */
+  get hours(): ScheduleDefinition | OpeningHours | string | null {
     return this.#hours;
   }
 
-  set hours(value: ScheduleDefinition | OpeningHours | null) {
+  set hours(value: ScheduleDefinition | OpeningHours | string | null) {
     this.#hours = value ?? null;
     this.#restart();
+  }
+
+  /** The text the tag shows, or `null` while it shows the fallback. */
+  get label(): string | null {
+    return this.#label;
   }
 
   connectedCallback(): void {
@@ -141,7 +146,6 @@ export class OpenStatusElement extends Base {
   readonly #restart = (): void => {
     if (!this.#connected) return;
     this.#halt();
-    this.#undos = 0;
     this.#reported = false;
     const place = this.#place();
     if (!place) return;
@@ -158,7 +162,6 @@ export class OpenStatusElement extends Base {
         { closingSoon: this.#soon("closing-soon"), openingSoon: this.#soon("opening-soon") },
         (status) => {
           if (run !== this.#run) return;
-          this.#undos = 0;
           const label = statusText(status, { locale, words } as StatusTextOptions);
           this.#show(label);
           this.setAttribute("state", status.state);
@@ -185,32 +188,33 @@ export class OpenStatusElement extends Base {
     }
   };
 
-  // What was missing while the page loaded is now either there or worth saying. A label that is
-  // shown is written once more, as the limit may have been reached before all the fallback came.
+  // What was missing while the page loaded is now either there or worth saying.
   readonly #onLoaded = (): void => {
     if (!this.#stop && !this.#reported) this.#restart();
-    else if (this.#shownText !== null) {
-      this.#undos = 0;
-      this.#show(this.#shownText);
-    }
   };
+
+  /** The schedule as JSON text, from the first place that has any; a blank `hours` has none. */
+  #json(): string | null {
+    for (const text of [this.#hours, this.getAttribute("hours")]) {
+      if (typeof text === "string" && text.trim() !== "") return text;
+    }
+    return this.#lastText;
+  }
 
   /** The place to watch; without a usable schedule, brings back the fallback and returns nothing. */
   #place(): OpeningHours | undefined {
-    const text = this.#script()?.textContent ?? null;
-    this.#lastText = text;
+    this.#lastText = this.#script()?.textContent ?? null;
     let hours: unknown = this.#hours;
-    if (hours === null) {
+    if (hours === null || typeof hours === "string") {
+      const text = this.#json();
       let problem =
-        'no schedule: add a <script type="application/json"> child or set the hours property';
+        "no schedule: write it as JSON in the hours attribute, or set the hours property";
       if (text !== null) {
         try {
           hours = JSON.parse(text);
           problem = "";
         } catch (error) {
-          problem = `the script is not valid JSON, write the schedule as JSON: ${
-            (error as Error).message
-          }`;
+          problem = `the schedule is not valid JSON: ${(error as Error).message}`;
         }
       }
       if (problem) {
@@ -261,67 +265,22 @@ export class OpenStatusElement extends Base {
     console.error(`<${this.localName}>: ${message}`);
   }
 
-  /** Takes every child but the script and the label out of the document, and keeps it. */
-  #hideFallback(): void {
-    const script = this.#script();
-    for (const child of Array.from(this.childNodes)) {
-      if (child === script || child === this.#label) continue;
-      this.#fallback.push(child);
-      child.remove();
-    }
-  }
-
-  /** Forgets the kept fallback if page code has since written other content to the tag. */
-  #dropReplaced(): void {
-    const label = this.#label;
-    if (!label || this.#shownText === null) return;
-    if (label.parentNode !== this) {
-      this.#fallback = [];
-    } else if (label.data !== this.#shownText) {
-      // The label itself was written to, so that text is the fallback now.
-      this.#fallback = [document.createTextNode(label.data)];
-    }
-  }
-
-  /** Writes the label in place of the fallback. */
+  /** Shows the label; the children are not drawn while the shadow root has no slot for them. */
   #show(text: string): void {
-    this.#dropReplaced();
-    this.#label ??= document.createTextNode("");
-    this.#label.data = text;
-    this.#shownText = text;
-    this.#hideFallback();
-    // First, as a parser still adding text to the tag would add it to a label that came last.
-    if (this.#label.parentNode !== this) this.prepend(this.#label);
+    this.#label = text;
+    (this.shadowRoot ?? this.attachShadow({ mode: "open" })).textContent = text;
   }
 
-  /** Brings the fallback back in place of the label. */
+  /** Shows the children in place of the label. */
   #restore(): void {
-    this.#dropReplaced();
-    this.#label?.remove();
-    this.append(...this.#fallback);
-    this.#fallback = [];
-    this.#shownText = null;
+    this.shadowRoot?.replaceChildren(document.createElement("slot"));
+    this.#label = null;
     this.#told = null;
     this.removeAttribute("state");
   }
 
-  // The tag's own writes leave the script and the label as they were last written, and add no other
-  // child, so they end here without another write. Another script may answer each write with its
-  // own, as page translators can, so what it did is undone once and then left until the next status.
-  // While the page loads the fallback may arrive in pieces, so the limit is higher then.
   readonly #onMutation = (): void => {
-    const text = this.#script()?.textContent ?? null;
-    if (text !== this.#lastText) this.#restart();
-    else if (this.#shownText === null) return;
-    else if (this.#undos >= (document.readyState === "loading" ? 20 : 1)) return;
-    else if (this.#label?.parentNode !== this || this.#label.data !== this.#shownText) {
-      this.#undos += 1;
-      this.#show(this.#shownText);
-    } else {
-      const kept = this.#fallback.length;
-      this.#hideFallback();
-      if (this.#fallback.length > kept) this.#undos += 1;
-    }
+    if ((this.#script()?.textContent ?? null) !== this.#lastText) this.#restart();
   };
 }
 
