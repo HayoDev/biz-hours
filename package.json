@@ -74,6 +74,10 @@
       "import": "./dist/schema-org.mjs",
       "require": "./dist/schema-org.cjs"
     },
+    "./status": {
+      "import": "./dist/status.mjs",
+      "require": "./dist/status.cjs"
+    },
     "./package.json": "./package.json"
   },
   "size-limit": [
@@ -93,6 +97,12 @@
       "name": "biz-hours/schema-org",
       "path": "dist/schema-org.mjs",
       "limit": "4 kB",
+      "gzip": true
+    },
+    {
+      "name": "biz-hours/status",
+      "path": "dist/status.mjs",
+      "limit": "7.5 kB",
       "gzip": true
     }
   ]
