@@ -279,15 +279,130 @@ describe("<open-status>", () => {
     expect(console.error).not.toHaveBeenCalled();
   });
 
-  it("reads again when the page has loaded, and only then says what is missing", () => {
+  it("reads again when the page has loaded, and only then says what is missing", async () => {
     const loaded = loading();
     const el = mount(FALLBACK);
     expect(console.error).not.toHaveBeenCalled();
     loaded();
     document.dispatchEvent(new Event("DOMContentLoaded"));
+    await observed();
     expect(logged()).toHaveLength(1);
     expect(logged()[0]).toContain('<script type="application/json">');
     expect(shown(el)).toBe(FALLBACK);
+  });
+
+  it("says nothing of a missing schedule that is set right after mounting", async () => {
+    const el = mount(FALLBACK);
+    el.hours = bikeShopDef;
+    const other = mount(FALLBACK);
+    other.insertAdjacentHTML("afterbegin", scriptOf(bikeShopDef));
+    await observed();
+    expect(shown(el)).toBe(OPEN);
+    expect(shown(other)).toBe(OPEN);
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it("says once that there is no schedule, and nothing of a tag that is gone", async () => {
+    const el = mount(FALLBACK);
+    el.setAttribute("locale", "en-GB");
+    mount(FALLBACK).remove();
+    await observed();
+    expect(logged()).toHaveLength(1);
+    expect(logged()[0]).toContain("no schedule");
+  });
+
+  it("does not repeat the event when nothing it tells has changed", async () => {
+    const listener = vi.fn();
+    const el = mount(FALLBACK);
+    el.addEventListener("statuschange", listener);
+    el.hours = bikeShopDef;
+    el.hours = { ...bikeShopDef };
+    el.setAttribute("locale", "en-US");
+    expect(shown(el)).toBe(OPEN);
+    expect(listener).toHaveBeenCalledTimes(1);
+    el.setAttribute("text-open", "Open now");
+    expect(listener).toHaveBeenCalledTimes(2);
+    el.remove();
+    document.body.append(el);
+    expect(listener).toHaveBeenCalledTimes(3);
+    el.hours = { timeZone: STOCKHOLM, week: { mon: ["9-5"] } } as never;
+    el.hours = bikeShopDef;
+    expect(listener).toHaveBeenCalledTimes(4);
+  });
+
+  it("lets a listener set equal hours again without going round", () => {
+    const el = mount();
+    let calls = 0;
+    el.addEventListener("statuschange", () => {
+      calls += 1;
+      if (calls < 10) el.hours = { ...bikeShopDef };
+    });
+    el.hours = { ...bikeShopDef };
+    expect(calls).toBe(1);
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  describe("when page code rewrites its content", () => {
+    const NEW = "New fallback";
+
+    /** The tag shows the status again, and a broken schedule brings back only the new fallback. */
+    async function expectKept(el: OpenStatusElement, listener: () => void): Promise<void> {
+      await observed();
+      expect(shown(el)).toBe(OPEN);
+      expect(el.getAttribute("state")).toBe("open");
+      expect(listener).not.toHaveBeenCalled();
+      el.hours = { timeZone: STOCKHOLM, week: { mon: ["9-5"] } } as never;
+      expect(shown(el)).toBe(NEW);
+    }
+
+    function listen(el: Element) {
+      const listener = vi.fn();
+      el.addEventListener("statuschange", listener);
+      return listener;
+    }
+
+    it("shows the status again after innerHTML with the same schedule", async () => {
+      const el = spec();
+      const listener = listen(el);
+      el.innerHTML = `${scriptOf(bikeShopDef)}${NEW}`;
+      await expectKept(el, listener);
+    });
+
+    it("shows the status again after textContent", async () => {
+      const el = mount(FALLBACK);
+      el.hours = bikeShopDef;
+      const listener = listen(el);
+      el.textContent = NEW;
+      await expectKept(el, listener);
+    });
+
+    it("shows the status again after its text node is written to", async () => {
+      const el = mount(FALLBACK);
+      el.hours = bikeShopDef;
+      const listener = listen(el);
+      (el.firstChild as Text).nodeValue = NEW;
+      await expectKept(el, listener);
+    });
+
+    it("drops the old fallback when the new schedule is broken", async () => {
+      const el = spec();
+      el.innerHTML = `<script type="application/json">{</script>${NEW}`;
+      await observed();
+      expect(shown(el)).toBe(NEW);
+      expect(el.hasAttribute("state")).toBe(false);
+    });
+
+    it("drops the old fallback when the content is replaced while disconnected", () => {
+      const el = spec();
+      el.remove();
+      el.innerHTML = `${scriptOf(bikeShopDef)}${NEW}`;
+      document.body.append(el);
+      expect(shown(el)).toBe(OPEN);
+      scriptIn(el).textContent = "{";
+      el.remove();
+      document.body.append(el);
+      expect(shown(el)).toBe(NEW);
+    });
   });
 
   it("says once what is wrong with a schedule that arrives while the page loads", async () => {

@@ -71,6 +71,10 @@ export class OpenStatusElement extends Base {
   #observer: MutationObserver | undefined;
   /** The one text node of the label; it is a child only while a status is shown. */
   #label: Text | undefined;
+  /** What was last written to the label; `null` while no status is shown. */
+  #shownText: string | null = null;
+  /** What the last `statuschange` told, to not tell it again. */
+  #told: string | null = null;
   /** The children taken out of the document while a status is shown. */
   #fallback: ChildNode[] = [];
   /** The text of the script when it was last read. */
@@ -98,6 +102,7 @@ export class OpenStatusElement extends Base {
       this.#hours = hours ?? null;
     }
     this.#connected = true;
+    this.#told = null;
     this.#observer = new MutationObserver(this.#onMutation);
     this.#observer.observe(this, { childList: true, characterData: true, subtree: true });
     // While the page loads, the children may not all be there yet.
@@ -153,6 +158,10 @@ export class OpenStatusElement extends Base {
           const label = statusText(status, { locale, words } as StatusTextOptions);
           this.#show(label);
           this.setAttribute("state", status.state);
+          // A listener may set the same hours again, which would otherwise go round for ever.
+          const told = `${status.state} ${status.nextUpdate?.getTime()} ${label}`;
+          if (told === this.#told) return;
+          this.#told = told;
           const detail: StatusChangeDetail = { status, label };
           this.dispatchEvent(new CustomEvent("statuschange", { bubbles: true, detail }));
         },
@@ -198,7 +207,9 @@ export class OpenStatusElement extends Base {
       if (problem) {
         this.#restore();
         // While the page loads the script may be only half there.
-        if (document.readyState !== "loading") this.#log(problem);
+        if (document.readyState === "loading") return;
+        if (text !== null) this.#log(problem);
+        else this.#logIfStillMissing(problem);
         return;
       }
     }
@@ -210,6 +221,14 @@ export class OpenStatusElement extends Base {
     this.#restore();
     for (const { path, message } of issues) this.#log(path ? `${path}: ${message}` : message);
     return;
+  }
+
+  /** Logs a missing schedule, unless one is set or added right after the tag. */
+  #logIfStillMissing(problem: string): void {
+    const run = this.#run;
+    queueMicrotask(() => {
+      if (run === this.#run && !this.#script()) this.#log(problem);
+    });
   }
 
   /** A soon attribute as a duration; a value that is none counts as absent. */
@@ -243,10 +262,24 @@ export class OpenStatusElement extends Base {
     }
   }
 
+  /** Forgets the kept fallback if page code has since written other content to the tag. */
+  #dropReplaced(): void {
+    const label = this.#label;
+    if (!label || this.#shownText === null) return;
+    if (label.parentNode !== this) {
+      this.#fallback = [];
+    } else if (label.data !== this.#shownText) {
+      // The label itself was written to, so that text is the fallback now.
+      this.#fallback = [document.createTextNode(label.data)];
+    }
+  }
+
   /** Writes the label in place of the fallback. */
   #show(text: string): void {
+    this.#dropReplaced();
     this.#label ??= document.createTextNode("");
     this.#label.data = text;
+    this.#shownText = text;
     this.#hideFallback();
     // First, as a parser still adding text to the tag would add it to a label that came last.
     if (this.#label.parentNode !== this) this.prepend(this.#label);
@@ -254,17 +287,24 @@ export class OpenStatusElement extends Base {
 
   /** Brings the fallback back in place of the label. */
   #restore(): void {
+    this.#dropReplaced();
     this.#label?.remove();
     this.append(...this.#fallback);
     this.#fallback = [];
+    this.#shownText = null;
+    this.#told = null;
     this.removeAttribute("state");
   }
 
-  // The tag's own writes leave the script alone and add no child but the label, so they end here.
+  // The tag's own writes leave the script and the label as they were last written, and add no other
+  // child, so they end here without another write.
   readonly #onMutation = (): void => {
     const text = this.#script()?.textContent ?? null;
     if (text !== this.#lastText) this.#restart();
-    else if (this.#label?.parentNode === this) this.#hideFallback();
+    else if (this.#shownText === null) return;
+    else if (this.#label?.parentNode !== this || this.#label.data !== this.#shownText) {
+      this.#show(this.#shownText);
+    } else this.#hideFallback();
   };
 }
 
