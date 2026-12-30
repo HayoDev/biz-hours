@@ -47,9 +47,9 @@ const Base: typeof HTMLElement =
  * are the fallback, shown while there is no status. Importing the module registers the tag.
  *
  * @example
- * import { OpenStatusElement } from "biz-hours/element";
+ * import "biz-hours/element";
  *
- * const tag = document.createElement("open-status") as OpenStatusElement;
+ * const tag = document.createElement("open-status");
  * tag.setAttribute("closing-soon", "30");
  * tag.hours = { timeZone: "Europe/Stockholm", week: { mon: ["09:00-18:00"] } };
  * document.body.append(tag);
@@ -118,10 +118,12 @@ export class OpenStatusElement extends Base {
     if (before !== after) this.#restart();
   }
 
+  /** The child that holds the schedule. */
   #script(): Element | undefined {
     return Array.from(this.children).find((child) => child.matches(SCRIPT));
   }
 
+  /** Stops the watch, and makes one that is starting do nothing. */
   #halt(): void {
     this.#run += 1;
     this.#stop?.();
@@ -225,6 +227,7 @@ export class OpenStatusElement extends Base {
     return;
   }
 
+  /** Writes a problem to the console, naming the tag. */
   #log(message: string): void {
     this.#reported = true;
     console.error(`<${this.localName}>: ${message}`);
@@ -240,6 +243,7 @@ export class OpenStatusElement extends Base {
     }
   }
 
+  /** Writes the label in place of the fallback. */
   #show(text: string): void {
     this.#label ??= document.createTextNode("");
     this.#label.data = text;
@@ -248,6 +252,7 @@ export class OpenStatusElement extends Base {
     if (this.#label.parentNode !== this) this.prepend(this.#label);
   }
 
+  /** Brings the fallback back in place of the label. */
   #restore(): void {
     this.#label?.remove();
     this.append(...this.#fallback);
