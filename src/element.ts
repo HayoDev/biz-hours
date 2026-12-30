@@ -323,7 +323,8 @@ declare global {
   interface HTMLElementTagNameMap {
     "open-status": OpenStatusElement;
   }
-  interface HTMLElementEventMap {
+  // Elements, `document` and `window` all take their event types from this one.
+  interface GlobalEventHandlersEventMap {
     statuschange: CustomEvent<StatusChangeDetail>;
   }
 }
