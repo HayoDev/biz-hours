@@ -26,7 +26,7 @@ const readme = read("../README.md");
 const tsBlocks = (text: string): string[] =>
   [...text.matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map((match) => match[1] ?? "");
 const readmeBlocks = tsBlocks(readme);
-const IMPORT = /^import .* from "biz-hours(?:\/format|\/schema-org)?";$/gm;
+const IMPORT = /^import .* from "biz-hours(?:\/format|\/schema-org|\/status)?";$/gm;
 
 /** The opening fences that are neither run (`ts`) nor left out on purpose (`bash`, `text`). */
 function unknownFences(text: string): string[] {
@@ -44,6 +44,9 @@ const ENTRIES = new Map([
   ["formatWeek", "biz-hours/format"],
   ["toSchemaOrg", "biz-hours/schema-org"],
   ["fromSchemaOrg", "biz-hours/schema-org"],
+  ["openStatus", "biz-hours/status"],
+  ["statusText", "biz-hours/status"],
+  ["watchStatus", "biz-hours/status"],
 ]);
 
 /** The functions a block uses or imports without importing them from their own entry point. */

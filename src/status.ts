@@ -13,3 +13,4 @@ export {
   type StatusWords,
   statusText,
 } from "./status-text";
+export { type WatchOptions, watchStatus } from "./watch-status";

@@ -2,6 +2,7 @@
 import { openingHours, type ScheduleDefinition } from "biz-hours";
 import { formatWeek } from "biz-hours/format";
 import { toSchemaOrg } from "biz-hours/schema-org";
+import { type OpenStatus, openStatus, statusText, watchStatus } from "biz-hours/status";
 
 const def: ScheduleDefinition = { timeZone: "Europe/Stockholm", week: { mon: ["09:00-18:00"] } };
 // @ts-expect-error not a range
@@ -21,3 +22,12 @@ export const labels: string[] = formatWeek(hours.week(), {
   allDay: "Open 24 hours",
 }).map((row) => row.hours);
 export const opens: string | undefined = toSchemaOrg(def).openingHoursSpecification[0]?.opens;
+
+export const current: OpenStatus = openStatus(hours, { at: new Date("2027-01-04T10:00+01:00") });
+export const text: string = statusText(current);
+export const stop: () => void = watchStatus(def, {}, (next) => {
+  const seen: OpenStatus = next;
+  statusText(seen);
+});
+// @ts-expect-error a watch is always about now
+watchStatus(def, { at: 0 }, () => {});
