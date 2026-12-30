@@ -66,5 +66,7 @@ jobs:
             exit 1
           fi
       - run: npm ci
+      # The check runs the browser tests.
+      - run: npx playwright install --with-deps chromium
       - run: npm run check
       - run: npm publish
