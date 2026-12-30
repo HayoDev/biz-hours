@@ -61,9 +61,10 @@ a cached page or a page without JavaScript shows your plain hours and never a wr
 
 ### In a framework
 
-Write the same tag, and import `biz-hours/element` in place of the script. This component works in
-React, Next.js and React Router. In TypeScript, add the
-[type of the tag](docs/frameworks.md#react) too:
+biz-hours has no React, Vue or other framework components, and needs none. It is plain functions and
+one HTML tag, and you use either in a component of your own. With the tag, import `biz-hours/element`
+in place of the script. In React, Next.js and React Router, your component can look like this; in
+TypeScript, add the [type of the tag](docs/frameworks.md#react) too:
 
 ```tsx
 "use client";
