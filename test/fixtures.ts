@@ -43,3 +43,6 @@ export const bikeShopDef = {
     sat: ["10:00-14:00"],
   },
 } satisfies ScheduleDefinition;
+
+/** The same schedule as JSON text, for the `<open-status>` tag. */
+export const bikeShopJson = JSON.stringify(bikeShopDef);

@@ -1,6 +1,6 @@
 <script lang="ts">
   import "biz-hours/element";
-  import { bikeShopDef } from "../../fixtures";
+  import { bikeShopDef, bikeShopJson } from "../../fixtures";
 
   let { changing = false }: { changing?: boolean } = $props();
   let renders = $state(0);
@@ -9,7 +9,7 @@
 <div data-renders={renders}>
   <button type="button" onclick={() => renders++}>Again</button>
   {#if changing}
-    <open-status hours={bikeShopDef}>
+    <open-status hours={bikeShopJson}>
       {#if renders === 0}<span>Opening hours</span>{:else}<b>Other hours</b>{/if}
     </open-status>
   {:else}

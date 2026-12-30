@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import "biz-hours/element";
 import { ref } from "vue";
-import { bikeShopDef } from "../../fixtures";
+import { bikeShopDef, bikeShopJson } from "../../fixtures";
 
 defineProps<{ changing?: boolean }>();
 const renders = ref(0);
@@ -10,7 +10,7 @@ const renders = ref(0);
 <template>
   <div :data-renders="renders">
     <button type="button" @click="renders++">Again</button>
-    <open-status v-if="changing" :hours="bikeShopDef">
+    <open-status v-if="changing" :hours="bikeShopJson">
       <span v-if="renders === 0">Opening hours</span>
       <b v-else>Other hours</b>
     </open-status>

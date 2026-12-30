@@ -21,7 +21,12 @@ export default defineConfig({
         // The Solid, Svelte and Vue files are compiled for their mount tests.
         plugins: [
           // Only the Solid file: the other `.tsx` files are React and Preact.
-          solid({ include: "test/browser/tag/*.solid.tsx" }),
+          // Compiled so that it can also hydrate server HTML.
+          solid({
+            include: "test/browser/tag/*.solid.tsx",
+            refresh: false,
+            solid: { generate: "dom", hydratable: true },
+          }),
           svelte({ configFile: false }),
           // Without this, Vue takes `<open-status>` for a component of its own and warns.
           vue({
@@ -38,6 +43,7 @@ export default defineConfig({
         test: {
           name: "browser",
           include: ["test/browser/**/*.test.{ts,tsx}"],
+          globalSetup: ["test/browser/server-html.ts"],
           browser: {
             enabled: true,
             provider: playwright(),
