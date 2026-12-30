@@ -15,21 +15,31 @@ const SHOWN = [
   "angular.ts",
   "preact.tsx",
   "react.tsx",
-  "react-tag.tsx",
   "solid.tsx",
   "svelte.svelte",
   "vue.vue",
+  "../own-label/react.tsx",
 ];
 
 describe("framework examples", () => {
-  it.each(["client", "server"] as const)("the Svelte one compiles for the %s", (generate) => {
-    const result = compile(example("svelte.svelte"), { filename: "ShopStatus.svelte", generate });
+  it.each([
+    ["svelte.svelte", "client"],
+    ["svelte.svelte", "server"],
+    ["../own-label/svelte.svelte", "client"],
+    ["../own-label/svelte.svelte", "server"],
+  ] as const)("%s compiles for the %s", (name, generate) => {
+    const result = compile(example(name), { filename: "ShopStatus.svelte", generate });
     expect(result.warnings).toEqual([]);
   });
 
-  it.each([false, true])("the Vue one compiles (server: %s)", (ssr) => {
+  it.each([
+    ["vue.vue", false],
+    ["vue.vue", true],
+    ["../own-label/vue.vue", false],
+    ["../own-label/vue.vue", true],
+  ] as const)("%s compiles (server: %s)", (name, ssr) => {
     const filename = "ShopStatus.vue";
-    const { descriptor, errors } = parse(example("vue.vue"), { filename });
+    const { descriptor, errors } = parse(example(name), { filename });
     expect(errors).toEqual([]);
     const script = compileScript(descriptor, { id: "shop" });
     const template = compileTemplate({
@@ -38,7 +48,10 @@ describe("framework examples", () => {
       id: "shop",
       ssr,
       ssrCssVars: [],
-      compilerOptions: { bindingMetadata: script.bindings },
+      compilerOptions: {
+        bindingMetadata: script.bindings,
+        isCustomElement: (tag) => tag === "open-status",
+      },
     });
     expect(template.errors).toEqual([]);
     expect(template.tips).toEqual([]);
@@ -51,7 +64,7 @@ describe("framework examples", () => {
     expect(blocks.map((match) => match[1])).toEqual(files);
   });
 
-  it("are listed by framework, in alphabetical order", () => {
+  it("are listed by framework in alphabetical order, then the label of your own", () => {
     const headings = [...read("../docs/frameworks.md").matchAll(/^## (.*)$/gm)];
     expect(headings.map((match) => match[1])).toEqual([
       "Angular",
@@ -60,6 +73,7 @@ describe("framework examples", () => {
       "Solid",
       "Svelte",
       "Vue",
+      "A label of your own",
     ]);
   });
 });

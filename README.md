@@ -43,22 +43,25 @@ Leave out the argument of `isOpen` or `nextChange` to ask about now.
 framework and no build step, load one script and write one tag:
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/biz-hours@0.3/dist/open-status.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/biz-hours@0.4/dist/open-status.js"></script>
 
-<open-status closing-soon="30">
-  <script type="application/json">
-    { "timeZone": "Europe/Stockholm", "week": { "mon": ["09:00-18:00"] } }
-  </script>
+<open-status
+  hours='{ "timeZone": "Europe/Stockholm", "week": { "mon": ["09:00-18:00"] } }'
+  closing-soon="30"
+>
   Opening hours: Monday 09:00–18:00
 </open-status>
 ```
+
+It is the same tag in a CMS template and in Angular, Preact, React, Solid, Svelte and Vue: see
+[hours from a CMS](#hours-from-a-cms) and [live status in a framework](docs/frameworks.md).
 
 The script holds all it needs and is under 8 kB gzipped. With a bundler,
 `import "biz-hours/element"` registers the tag instead. Until the script has run, the tag shows
 what is inside it, so a cached page or a page without JavaScript shows your plain hours and never a
 wrong status.
 
-The label is ordinary text in the page, so your CSS applies to it. The current state is in the
+Style the tag, and the label follows: it takes its colour and font. The current state is in the
 `state` attribute: `open`, `closing-soon`, `closed` or `opening-soon`.
 
 ```html
@@ -135,9 +138,6 @@ const label = statusText(status, {
   },
 }); // → "Öppet · stänger 18:00"
 ```
-
-For Angular, Preact, React, Solid, Svelte and Vue, see
-[live status in a framework](docs/frameworks.md).
 
 ## The schedule format
 
@@ -377,19 +377,29 @@ The types `HoursInput`, `OpenStatus`, `Soon`, `StatusOptions`, `StatusPhrase`, `
 
 ```text
 <open-status>
+  hours: the schedule as JSON text
   closing-soon, opening-soon: minutes
   locale
   text-open, text-closing-soon, text-closed, text-opening-soon,
   text-always-open, text-closed-until-further-notice
   state: set by the tag
-tag.hours: ScheduleDefinition | OpeningHours | null
+tag.hours: ScheduleDefinition | OpeningHours | string | null
+tag.label: string | null, read-only
 event statuschange, detail: { status: OpenStatus, label: string }
 ```
 
 - Importing the module registers the tag. On a server, importing it does not throw.
-- The schedule is the `hours` property, or else the JSON in a `script[type="application/json"]`
-  child. Setting the property, or changing the JSON while the property is not set, updates the label.
-- A schedule that is missing or broken leaves the inside of the tag as it was, and the problem is
+- The schedule is JSON text in the `hours` attribute. For a long schedule written by hand, a
+  `<script type="application/json">` child of the tag can hold it instead. Code can set the `hours`
+  property to a definition, an `openingHours` object or JSON text.
+- JSON text set as the property is written to the attribute, and `null` removes the attribute. An
+  object goes before the attribute, and the attribute before the script. An empty `hours` counts as
+  none. A change to the one in use updates the label.
+- `label` is the text the tag shows, or `null` while it shows what is inside it.
+- The label is in a shadow root, and the tag never changes what is inside it. So `textContent` gives
+  your plain hours, not the label as it did in 0.3: read `label`, or listen to `statuschange`. CSS
+  for the children does not reach the label.
+- With a schedule that is missing or broken the tag shows what is inside it, and the problem is
   logged to the console. A schedule set in a later task, such as after a `fetch`, logs
   `no schedule` once and then works.
 - A bad `closing-soon`, `opening-soon` or `locale` value is logged, not thrown. A bad
@@ -398,12 +408,12 @@ event statuschange, detail: { status: OpenStatus, label: string }
 - A language other than English needs all six `text-*` attributes. When you change the language of
   a tag that is on the page, set the phrases before `locale`; otherwise it logs the missing ones and
   shows the fallback until they are there.
+- Whether the page translation of a browser reaches the label is not tested. For a page in another
+  language, set `locale` and the `text-*` attributes.
 - `statuschange` bubbles. It fires when the state, `nextUpdate` or the label differs from the last
   event of that tag, and again when the tag is put back on the page or recovers from the fallback.
   The first event fires as soon as the tag starts, so add the listener on `document` before the
   script loads.
-- If code on the page rewrites the content of the tag, the tag writes its label again, once. Should
-  that be rewritten too, as a page translator may do, it stays until the next status.
 - The tag and the script file need Chrome or Edge 93, Firefox 92, Safari 15.4, or later.
 
 The class `OpenStatusElement` and the type `StatusChangeDetail` are exported too.
@@ -699,6 +709,18 @@ const hours = openingHours(withoutCmsKeys(stored) as ScheduleDefinition);
 const open = hours.isOpen(new Date("2027-01-04T10:00+01:00")); // → true
 ```
 
+To show the live status, print the schedule as JSON in the `hours` attribute, without the keys the CMS
+added and with the escaping your templates use for attributes. In a WordPress theme, with that JSON in
+`$hours_json`:
+
+```html
+<open-status hours="<?php echo esc_attr( $hours_json ); ?>">Opening hours: …</open-status>
+```
+
+Tested with WordPress 7.2: administrators and editors can also write the tag in a post, in a Custom
+HTML block. For authors WordPress removes the tag and leaves the plain hours, so put it in the theme
+there. Other systems may remove unknown tags from a text field in the same way.
+
 ## What it does not do
 
 - Holiday data. You pass your own closed dates.
@@ -712,9 +734,8 @@ const open = hours.isOpen(new Date("2027-01-04T10:00+01:00")); // → true
 
 ## Roadmap
 
-Ideas for later releases, in this order, none of them a promise: hooks for React, Preact, Vue,
-Svelte, Solid and Angular; then times to pick from the opening hours; and importing the hours that
-Google Places returns.
+Ideas for later releases, none of them a promise: times to pick from the opening hours, and importing
+the hours that Google Places returns.
 
 ## Licence
 

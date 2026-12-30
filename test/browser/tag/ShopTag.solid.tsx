@@ -2,12 +2,13 @@
 import "../../../src/element";
 import { createSignal, Show } from "solid-js";
 import type { ScheduleDefinition } from "../../../src/index";
-import { bikeShopDef } from "../../fixtures";
+import { bikeShopDef, bikeShopJson } from "../../fixtures";
 
 declare module "@solidjs/web" {
   namespace JSX {
     interface IntrinsicElements {
       "open-status": HTMLAttributes<HTMLElement> & {
+        hours?: string;
         "prop:hours"?: ScheduleDefinition;
         "closing-soon"?: string;
       };
@@ -30,7 +31,7 @@ export function ShopTag(props: { changing?: boolean }) {
           </open-status>
         }
       >
-        <open-status prop:hours={bikeShopDef}>
+        <open-status hours={renders() < 2 ? bikeShopJson : undefined}>
           <Show when={renders() === 0} fallback={<b>Other hours</b>}>
             <span>Opening hours</span>
           </Show>

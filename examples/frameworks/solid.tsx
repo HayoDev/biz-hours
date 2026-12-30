@@ -1,8 +1,16 @@
 /** @jsxImportSource @solidjs/web */
-import { statusText, watchStatus } from "biz-hours/status";
-import { createSignal, onSettled } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import "biz-hours/element";
 
-const bikeShop = {
+declare module "@solidjs/web" {
+  namespace JSX {
+    interface IntrinsicElements {
+      "open-status": JSX.HTMLAttributes<HTMLElement> & { hours?: string; "closing-soon"?: string };
+    }
+  }
+}
+
+const hours = JSON.stringify({
   timeZone: "Europe/Stockholm",
   week: {
     mon: ["09:00-18:00"],
@@ -12,14 +20,12 @@ const bikeShop = {
     fri: ["09:00-18:00"],
     sat: ["10:00-14:00"],
   },
-} as const;
-const options = { closingSoon: { minutes: 30 } };
+});
 
 export function ShopStatus() {
-  const [label, setLabel] = createSignal("");
-
-  // Runs in the browser only; the returned function runs when the component is removed.
-  onSettled(() => watchStatus(bikeShop, options, (status) => setLabel(statusText(status))));
-
-  return <p>{label()}</p>;
+  return (
+    <open-status hours={hours} closing-soon="30">
+      Opening hours: Monday to Friday 09:00–18:00, Saturday 10:00–14:00
+    </open-status>
+  );
 }

@@ -9,6 +9,7 @@ const TAG = `<open-status closing-soon="30">
   <script type="application/json">${JSON.stringify(ALWAYS)}</script>
   Opening hours: every day, around the clock
 </open-status>`;
+const ATTRIBUTE_TAG = `<open-status hours='${JSON.stringify(ALWAYS)}'>Always open</open-status>`;
 const FILE = '<script src="/dist/open-status.js"></script>';
 
 /** Loads a bare page, with nothing of the test run in it, and waits for it. */
@@ -21,13 +22,7 @@ async function load(html: string): Promise<Window & typeof globalThis> {
   return frame.contentWindow as Window & typeof globalThis;
 }
 
-/** The text of the tag, without its schedule. */
-const shown = (tag: Element): string =>
-  [...tag.childNodes]
-    .filter((node) => node.nodeName !== "SCRIPT")
-    .map((node) => node.textContent)
-    .join("")
-    .trim();
+const shown = (tag: Element): string => tag.shadowRoot?.textContent ?? "";
 
 describe("dist/open-status.js", () => {
   afterEach(() => {
@@ -37,6 +32,7 @@ describe("dist/open-status.js", () => {
   it.each([
     ["after the tag", `<body>${TAG}${FILE}</body>`],
     ["in the head, before the tag", `<head>${FILE}</head><body>${TAG}</body>`],
+    ["and the schedule in an attribute", `<body>${ATTRIBUTE_TAG}${FILE}</body>`],
   ])("shows the status with the script %s", async (_where, html) => {
     const page = await load(html);
     const tag = page.document.querySelector("open-status") as Element;
