@@ -66,6 +66,8 @@
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.cts",
+  "unpkg": "./dist/open-status.js",
+  "jsdelivr": "./dist/open-status.js",
   "exports": {
     ".": {
       "import": "./dist/index.mjs",
@@ -112,6 +114,18 @@
       "name": "biz-hours/status",
       "path": "dist/status.mjs",
       "limit": "7.5 kB",
+      "gzip": true
+    },
+    {
+      "name": "biz-hours/element",
+      "path": "dist/element.mjs",
+      "limit": "8 kB",
+      "gzip": true
+    },
+    {
+      "name": "open-status.js",
+      "path": "dist/open-status.js",
+      "limit": "8 kB",
       "gzip": true
     }
   ]
