@@ -14,6 +14,8 @@ day. Clock changes: opening and closing times follow the clock on the wall. It h
 dependencies, ships as ESM and CommonJS with type definitions, and runs on Node 20 or later and in
 current browsers.
 
+Try it with your own hours on the [demo page](https://hayodev.github.io/biz-hours/).
+
 ## Install
 
 ```bash
