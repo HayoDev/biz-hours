@@ -56,10 +56,8 @@ export class ShopStatus {
 Import `biz-hours/element`, add `CUSTOM_ELEMENTS_SCHEMA` to the `schemas` of the component, and
 bind the schedule as a property: `<open-status [hours]="bikeShop">Opening hours: …</open-status>`.
 Angular removes a `<script>` from a template and from `[innerHTML]`, so the JSON child is not an
-option here.
-
-This was tried once with Angular 22 in Chromium and is not part of the test suite: the label stayed
-when the component rendered again, also when Angular replaced the fallback.
+option here. Tested with Angular 22 in Chromium: the label stays when the component renders again,
+also when Angular replaces the fallback.
 
 ## Preact
 
@@ -213,10 +211,8 @@ export function ShopStatus() {
 
 Import `biz-hours/element` and set the property with the `prop:` prefix:
 `<open-status prop:hours={bikeShop}>Opening hours: …</open-status>`. A plain `hours={bikeShop}`
-sets an attribute, and the tag then logs that it has no schedule.
-
-This was tried once with Solid 2 in Chromium and is not part of the test suite: the label stayed
-when a signal changed, also when Solid replaced the fallback.
+sets an attribute, and the tag then logs that it has no schedule. Tested with Solid 2 in Chromium:
+the label stays when a signal changes, also when Solid replaces the fallback.
 
 ## Svelte
 

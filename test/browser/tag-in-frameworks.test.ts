@@ -1,12 +1,16 @@
+import { render as renderSolid } from "@solidjs/web";
 import { h, render } from "preact";
 import { useState } from "preact/hooks";
+import { createComponent } from "solid-js";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp, nextTick } from "vue";
 import "../../src/element";
 import { bikeShopDef } from "../fixtures";
+import { ShopTag as SolidTag } from "./tag/ShopTag.solid";
 import SvelteTag from "./tag/ShopTag.svelte";
 import VueTag from "./tag/ShopTag.vue";
+import { startShopTag as startAngularTag } from "./tag/shop-tag.angular";
 
 // The `<open-status>` tag inside a framework, given its schedule as the `hours` property. Each
 // component has a button that renders it again. With `changing`, the framework replaces the
@@ -46,16 +50,43 @@ function PreactTag({ changing }: { changing?: boolean }) {
   );
 }
 
+/** Lets the timers that a framework renders with run. */
+const tick = async (): Promise<void> => void (await vi.advanceTimersByTimeAsync(50));
+
 const FRAMEWORKS: Record<string, (changing: boolean) => Promise<Mounted>> = {
-  Preact: async (changing) => {
-    const settle = async (): Promise<void> => void (await vi.advanceTimersByTimeAsync(50));
-    render(h(PreactTag, { changing }), container);
-    await settle();
+  Angular: async (changing) => {
+    container.append(document.createElement("shop-tag"));
+    const starting = startAngularTag(changing);
+    await tick();
+    const app = await starting;
+    await tick();
     return {
-      settle,
+      settle: tick,
+      unmount: async () => {
+        app.destroy();
+        await tick();
+      },
+    };
+  },
+  Preact: async (changing) => {
+    render(h(PreactTag, { changing }), container);
+    await tick();
+    return {
+      settle: tick,
       unmount: async () => {
         render(null, container);
-        await settle();
+        await tick();
+      },
+    };
+  },
+  Solid: async (changing) => {
+    const dispose = renderSolid(() => createComponent(SolidTag, { changing }), container);
+    await tick();
+    return {
+      settle: tick,
+      unmount: async () => {
+        dispose();
+        await tick();
       },
     };
   },
