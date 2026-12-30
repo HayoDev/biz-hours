@@ -1,6 +1,6 @@
 // The template is compiled in the browser, which needs the compiler loaded first.
 import "@angular/compiler";
-import "biz-hours/element";
+import "../../../src/element";
 import { type ApplicationRef, Component, CUSTOM_ELEMENTS_SCHEMA, signal } from "@angular/core";
 import { bootstrapApplication } from "@angular/platform-browser";
 import { bikeShopDef } from "../../fixtures";

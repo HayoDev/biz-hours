@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import "biz-hours/element";
+import "../../../src/element";
 import { createSignal, Show } from "solid-js";
 import type { ScheduleDefinition } from "../../../src/index";
 import { bikeShopDef } from "../../fixtures";
