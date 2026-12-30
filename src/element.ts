@@ -77,8 +77,8 @@ export class OpenStatusElement extends Base {
   #told: string | null = null;
   /** The children taken out of the document while a status is shown. */
   #fallback: ChildNode[] = [];
-  /** Whether other content was already undone for this status; a second time would not end. */
-  #undone = false;
+  /** How often other content was undone for this status; without a limit that may not end. */
+  #undos = 0;
   /** The text of the script when it was last read. */
   #lastText: string | null = null;
   /** Whether something was logged since the last start. */
@@ -141,7 +141,7 @@ export class OpenStatusElement extends Base {
   readonly #restart = (): void => {
     if (!this.#connected) return;
     this.#halt();
-    this.#undone = false;
+    this.#undos = 0;
     this.#reported = false;
     const place = this.#place();
     if (!place) return;
@@ -158,7 +158,7 @@ export class OpenStatusElement extends Base {
         { closingSoon: this.#soon("closing-soon"), openingSoon: this.#soon("opening-soon") },
         (status) => {
           if (run !== this.#run) return;
-          this.#undone = false;
+          this.#undos = 0;
           const label = statusText(status, { locale, words } as StatusTextOptions);
           this.#show(label);
           this.setAttribute("state", status.state);
@@ -185,9 +185,14 @@ export class OpenStatusElement extends Base {
     }
   };
 
-  // What was missing while the page loaded is now either there or worth saying.
+  // What was missing while the page loaded is now either there or worth saying. A label that is
+  // shown is written once more, as the limit may have been reached before all the fallback came.
   readonly #onLoaded = (): void => {
     if (!this.#stop && !this.#reported) this.#restart();
+    else if (this.#shownText !== null) {
+      this.#undos = 0;
+      this.#show(this.#shownText);
+    }
   };
 
   /** The place to watch; without a usable schedule, brings back the fallback and returns nothing. */
@@ -303,18 +308,19 @@ export class OpenStatusElement extends Base {
   // The tag's own writes leave the script and the label as they were last written, and add no other
   // child, so they end here without another write. Another script may answer each write with its
   // own, as page translators can, so what it did is undone once and then left until the next status.
+  // While the page loads the fallback may arrive in pieces, so the limit is higher then.
   readonly #onMutation = (): void => {
     const text = this.#script()?.textContent ?? null;
     if (text !== this.#lastText) this.#restart();
-    else if (this.#shownText === null || this.#undone) return;
+    else if (this.#shownText === null) return;
+    else if (this.#undos >= (document.readyState === "loading" ? 20 : 1)) return;
     else if (this.#label?.parentNode !== this || this.#label.data !== this.#shownText) {
-      this.#undone = true;
+      this.#undos += 1;
       this.#show(this.#shownText);
     } else {
       const kept = this.#fallback.length;
       this.#hideFallback();
-      // While the page loads, the fallback may arrive in pieces.
-      this.#undone = this.#fallback.length > kept && document.readyState !== "loading";
+      if (this.#fallback.length > kept) this.#undos += 1;
     }
   };
 }

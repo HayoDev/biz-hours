@@ -474,6 +474,27 @@ describe("<open-status>", () => {
       other.stop();
     });
 
+    const addBeside = (el: Element): void => {
+      if (el.lastChild?.nodeName !== "FONT") el.append(document.createElement("font"));
+    };
+
+    it("gives up also while the page loads, and hides the fallback once it has", async () => {
+      const loaded = loading();
+      const el = spec();
+      await observed();
+      const other = compete(el, () => addBeside(el));
+      el.append(" ");
+      await nextTask();
+      expect(other.runs).toBeLessThan(50);
+      other.stop();
+      el.append(FALLBACK);
+      await observed();
+      loaded();
+      document.dispatchEvent(new Event("DOMContentLoaded"));
+      await observed();
+      expect(shown(el)).toBe(OPEN);
+    });
+
     it("tries once more with each new status", async () => {
       const el = spec();
       const other = compete(el, () => wrap(el));
@@ -497,6 +518,31 @@ describe("<open-status>", () => {
       await observed();
       expect(shown(el)).toBe(OPEN);
     }
+  });
+
+  it("hides fallback that arrives after the label was rewritten while the page loads", async () => {
+    loading();
+    const el = spec();
+    await observed();
+    (el.firstChild as Text).data = "Translated";
+    await observed();
+    el.append(FALLBACK);
+    await observed();
+    expect(shown(el)).toBe(OPEN);
+  });
+
+  it("writes its label again for a rewrite after a load that came in pieces", async () => {
+    const loaded = loading();
+    const el = spec();
+    await observed();
+    el.append(FALLBACK);
+    await observed();
+    loaded();
+    document.dispatchEvent(new Event("DOMContentLoaded"));
+    await observed();
+    el.innerHTML = `${scriptOf(bikeShopDef)}Rewritten`;
+    await observed();
+    expect(shown(el)).toBe(OPEN);
   });
 
   it("stops when removed, and starts again when put back", () => {
