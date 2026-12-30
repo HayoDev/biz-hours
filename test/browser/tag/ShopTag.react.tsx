@@ -8,7 +8,7 @@ declare module "react" {
   namespace JSX {
     interface IntrinsicElements {
       "open-status": DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement> & {
-        hours?: string | ScheduleDefinition;
+        hours?: string | ScheduleDefinition | null;
         "closing-soon"?: string;
       };
     }
@@ -23,7 +23,7 @@ export function ShopTag({ changing }: { changing?: boolean }) {
         Again
       </button>
       {changing ? (
-        <open-status hours={bikeShopJson} suppressHydrationWarning>
+        <open-status hours={renders < 2 ? bikeShopJson : null} suppressHydrationWarning>
           {renders === 0 ? <span>Opening hours</span> : <b>Other hours</b>}
         </open-status>
       ) : (

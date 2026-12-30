@@ -10,9 +10,11 @@ the server in each framework, hydrate it with the tag registered before and afte
 framework replace what is inside the tag. They use Angular 22, Preact 11, React 19, Solid 2,
 Svelte 5 and Vue 3.5.
 
-The tag never changes what is inside it, so you can put any markup of the framework there. If your
-code already holds the schedule as an object, you can set it as the `hours` property instead; server
-HTML then has no hours in it, and the plain hours show until the framework has started.
+The tag never changes what is inside it, so you can put any markup of the framework there.
+
+A page that is rendered in the browser only can also set the `hours` property to the schedule as an
+object. Do not do that with server rendering: HTML holds only text, and React and Preact do not set
+the property when they hydrate, so the tag would stay on the plain hours. Use `JSON.stringify`.
 
 ## Angular
 
@@ -245,7 +247,7 @@ const bikeShop = {
 } as const;
 const options = { closingSoon: { minutes: 30 } };
 
-export function ShopLabel() {
+export function ShopStatus() {
   const [label, setLabel] = useState<string | null>(null);
 
   useEffect(() => watchStatus(bikeShop, options, (status) => setLabel(statusText(status))), []);
@@ -258,11 +260,7 @@ The label is empty on the server and in the first browser render, so a cached pa
 wrong status and hydration matches. The schedule and the options are constants outside the component;
 restart the watch if yours change.
 
-Preact is the same with `preact/hooks`. In the others, start and stop here:
-
-| Framework | Start             | Stop                        |
-| --------- | ----------------- | --------------------------- |
-| Angular   | `afterNextRender` | `DestroyRef.onDestroy`      |
-| Solid 2   | `onSettled`       | return the function from it |
-| Svelte 5  | `$effect`         | return the function from it |
-| Vue       | `onMounted`       | `onUnmounted`               |
+The same component for [Angular](../examples/own-label/angular.ts),
+[Preact](../examples/own-label/preact.tsx), [Solid](../examples/own-label/solid.tsx),
+[Svelte](../examples/own-label/svelte.svelte) and [Vue](../examples/own-label/vue.vue) is in the
+repository.

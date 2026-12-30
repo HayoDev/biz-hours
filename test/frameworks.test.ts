@@ -18,18 +18,28 @@ const SHOWN = [
   "solid.tsx",
   "svelte.svelte",
   "vue.vue",
-  "own-label.tsx",
+  "../own-label/react.tsx",
 ];
 
 describe("framework examples", () => {
-  it.each(["client", "server"] as const)("the Svelte one compiles for the %s", (generate) => {
-    const result = compile(example("svelte.svelte"), { filename: "ShopStatus.svelte", generate });
+  it.each([
+    ["svelte.svelte", "client"],
+    ["svelte.svelte", "server"],
+    ["../own-label/svelte.svelte", "client"],
+    ["../own-label/svelte.svelte", "server"],
+  ] as const)("%s compiles for the %s", (name, generate) => {
+    const result = compile(example(name), { filename: "ShopStatus.svelte", generate });
     expect(result.warnings).toEqual([]);
   });
 
-  it.each([false, true])("the Vue one compiles (server: %s)", (ssr) => {
+  it.each([
+    ["vue.vue", false],
+    ["vue.vue", true],
+    ["../own-label/vue.vue", false],
+    ["../own-label/vue.vue", true],
+  ] as const)("%s compiles (server: %s)", (name, ssr) => {
     const filename = "ShopStatus.vue";
-    const { descriptor, errors } = parse(example("vue.vue"), { filename });
+    const { descriptor, errors } = parse(example(name), { filename });
     expect(errors).toEqual([]);
     const script = compileScript(descriptor, { id: "shop" });
     const template = compileTemplate({

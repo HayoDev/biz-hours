@@ -23,13 +23,13 @@
   },
   "overrides": [
     {
-      "includes": ["examples/frameworks/*.svelte", "test/browser/tag/*.svelte"],
+      "includes": ["examples/*/*.svelte", "test/browser/tag/*.svelte"],
       "html": { "formatter": { "indentScriptAndStyle": true } }
     },
     {
       "includes": [
-        "examples/frameworks/*.svelte",
-        "examples/frameworks/*.vue",
+        "examples/*/*.svelte",
+        "examples/*/*.vue",
         "test/browser/tag/*.svelte",
         "test/browser/tag/*.vue"
       ],

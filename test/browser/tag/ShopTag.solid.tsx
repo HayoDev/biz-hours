@@ -31,7 +31,7 @@ export function ShopTag(props: { changing?: boolean }) {
           </open-status>
         }
       >
-        <open-status hours={bikeShopJson}>
+        <open-status hours={renders() < 2 ? bikeShopJson : undefined}>
           <Show when={renders() === 0} fallback={<b>Other hours</b>}>
             <span>Opening hours</span>
           </Show>

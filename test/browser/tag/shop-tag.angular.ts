@@ -23,7 +23,7 @@ const ShopTag = Component({
     <div [attr.data-renders]="renders()">
       <button type="button" (click)="again()">Again</button>
       @if (changing) {
-        <open-status [attr.hours]="json">
+        <open-status [attr.hours]="renders() < 2 ? json : null">
           @if (renders() === 0) {
             <span>Opening hours</span>
           } @else {

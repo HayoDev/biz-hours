@@ -102,7 +102,9 @@ describe("<open-status>", () => {
     el.hours = { timeZone: STOCKHOLM, week: { mon: ["9-5"] } } as never;
     el.hours = null;
     await observed();
-    expect([...el.childNodes]).toEqual(children);
+    // One by one, as `toEqual` takes a copy of a node for the node.
+    expect(el.childNodes).toHaveLength(children.length);
+    for (const [i, child] of children.entries()) expect(el.childNodes[i]).toBe(child);
     expect(el.innerHTML).toBe(html);
   });
 
@@ -165,7 +167,7 @@ describe("<open-status>", () => {
   it("takes JSON text as the hours attribute, and follows its changes", () => {
     const el = mount(FALLBACK, { hours: JSON.stringify(bikeShopDef) });
     expect(shown(el)).toBe(OPEN);
-    expect(el.hours).toBeNull();
+    expect(el.hours).toBe(JSON.stringify(bikeShopDef));
     el.setAttribute("hours", JSON.stringify(NEVER_OPEN));
     expect(shown(el)).toBe("Closed");
     expect(vi.getTimerCount()).toBe(1);
@@ -179,16 +181,44 @@ describe("<open-status>", () => {
     expect(el.hours).toBe(JSON.stringify(bikeShopDef));
   });
 
-  it("puts the property before the attribute, and the attribute before the JSON child", () => {
-    const zone = (timeZone: string) => ({ ...bikeShopDef, timeZone });
-    const el = mount(scriptOf(NEVER_OPEN), { hours: JSON.stringify(zone("America/New_York")) });
+  it("puts an object before the attribute, and the attribute before the JSON child", () => {
+    const newYork = JSON.stringify({ ...bikeShopDef, timeZone: "America/New_York" });
+    const el = mount(scriptOf(NEVER_OPEN), { hours: newYork });
     expect(shown(el)).toBe("Closed · opens at 9:00 AM");
-    el.hours = JSON.stringify(bikeShopDef);
+    el.hours = bikeShopDef;
     expect(shown(el)).toBe(OPEN);
-    el.hours = null;
+    el.hours = newYork;
     expect(shown(el)).toBe("Closed · opens at 9:00 AM");
-    el.removeAttribute("hours");
+    el.hours = null;
     expect(shown(el)).toBe("Closed");
+  });
+
+  // Server HTML has the attribute, and a framework then sets the property.
+  it.each([null, undefined, ""])("forgets the attribute when hours is set to %j", (none) => {
+    const el = mount(FALLBACK, { hours: JSON.stringify(bikeShopDef) });
+    expect(shown(el)).toBe(OPEN);
+    el.hours = none as null;
+    expect(shown(el)).toBe(FALLBACK);
+    expect(el.label).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("logs a broken hours property once, over an object or an attribute", () => {
+    const el = mount(FALLBACK, { hours: JSON.stringify(bikeShopDef) });
+    el.hours = "{";
+    expect(logged()).toHaveLength(1);
+    el.hours = bikeShopDef;
+    el.hours = "{";
+    expect(logged()).toHaveLength(2);
+  });
+
+  it("takes JSON text set as a property before the tag was defined", () => {
+    const el = document.createElement("later-status") as OpenStatusElement;
+    el.setAttribute("hours", JSON.stringify(NEVER_OPEN));
+    el.hours = JSON.stringify(bikeShopDef);
+    document.body.append(el);
+    customElements.define("later-status", class extends OpenStatusElement {});
+    expect(shown(el)).toBe(OPEN);
   });
 
   it.each(["", "  "])("counts hours=%j as absent, as an empty CMS field gives", async (blank) => {

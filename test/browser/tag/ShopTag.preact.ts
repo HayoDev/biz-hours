@@ -8,7 +8,7 @@ export function ShopTag({ changing }: { changing?: boolean }) {
   const tag = changing
     ? h(
         "open-status",
-        { hours: bikeShopJson },
+        { hours: renders < 2 ? bikeShopJson : null },
         renders === 0 ? h("span", null, "Opening hours") : h("b", null, "Other hours"),
       )
     : h(

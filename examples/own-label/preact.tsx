@@ -1,6 +1,6 @@
-"use client";
+/** @jsxImportSource preact */
 import { statusText, watchStatus } from "biz-hours/status";
-import { useEffect, useState } from "react";
+import { useEffect, useState } from "preact/hooks";
 
 const bikeShop = {
   timeZone: "Europe/Stockholm",
@@ -15,7 +15,7 @@ const bikeShop = {
 } as const;
 const options = { closingSoon: { minutes: 30 } };
 
-export function ShopLabel() {
+export function ShopStatus() {
   const [label, setLabel] = useState<string | null>(null);
 
   useEffect(() => watchStatus(bikeShop, options, (status) => setLabel(statusText(status))), []);

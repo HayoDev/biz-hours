@@ -9,7 +9,7 @@
 <div data-renders={renders}>
   <button type="button" onclick={() => renders++}>Again</button>
   {#if changing}
-    <open-status hours={bikeShopJson}>
+    <open-status hours={renders < 2 ? bikeShopJson : null}>
       {#if renders === 0}<span>Opening hours</span>{:else}<b>Other hours</b>{/if}
     </open-status>
   {:else}

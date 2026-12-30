@@ -65,7 +65,8 @@ export class OpenStatusElement extends Base {
     ...Object.keys(PHRASES),
   ];
 
-  #hours: HoursInput | string | null = null;
+  /** What code set, unless that was text, which is kept in the attribute. */
+  #hours: HoursInput | null = null;
   #connected = false;
   /** Stops the watch that is running. */
   #stop: (() => void) | undefined;
@@ -84,16 +85,20 @@ export class OpenStatusElement extends Base {
   readonly #refused = new Set<string>();
 
   /**
-   * A definition, an `openingHours` object or a definition as JSON text. `null` goes back to the
-   * `hours` attribute or the JSON child, which this does not return.
+   * A definition, an `openingHours` object, or a definition as JSON text. Text is the same as the
+   * `hours` attribute, and `null` removes that too, so that no hours from server HTML stay behind.
    */
   get hours(): ScheduleDefinition | OpeningHours | string | null {
-    return this.#hours;
+    return this.#hours ?? this.getAttribute("hours");
   }
 
   set hours(value: ScheduleDefinition | OpeningHours | string | null) {
-    this.#hours = value ?? null;
-    this.#restart();
+    const before = this.getAttribute("hours");
+    this.#hours = typeof value === "string" ? null : (value ?? null);
+    if (typeof value === "string") this.setAttribute("hours", value);
+    else if (this.#hours === null) this.removeAttribute("hours");
+    // A changed attribute has started the tag again already.
+    if (this.getAttribute("hours") === before) this.#restart();
   }
 
   /** The text the tag shows, or `null` while it shows the fallback. */
@@ -106,7 +111,7 @@ export class OpenStatusElement extends Base {
     if (Object.hasOwn(this, "hours")) {
       const { hours } = this;
       delete (this as { hours?: unknown }).hours;
-      this.#hours = hours ?? null;
+      this.hours = hours;
     }
     this.#connected = true;
     this.#told = null;
@@ -193,20 +198,14 @@ export class OpenStatusElement extends Base {
     if (!this.#stop && !this.#reported) this.#restart();
   };
 
-  /** The schedule as JSON text, from the first place that has any; a blank `hours` has none. */
-  #json(): string | null {
-    for (const text of [this.#hours, this.getAttribute("hours")]) {
-      if (typeof text === "string" && text.trim() !== "") return text;
-    }
-    return this.#lastText;
-  }
-
   /** The place to watch; without a usable schedule, brings back the fallback and returns nothing. */
   #place(): OpeningHours | undefined {
     this.#lastText = this.#script()?.textContent ?? null;
     let hours: unknown = this.#hours;
-    if (hours === null || typeof hours === "string") {
-      const text = this.#json();
+    if (hours === null) {
+      const attribute = this.getAttribute("hours");
+      // A blank attribute, as an empty CMS field gives, counts as none.
+      const text = attribute?.trim() ? attribute : this.#lastText;
       let problem =
         "no schedule: write it as JSON in the hours attribute, or set the hours property";
       if (text !== null) {

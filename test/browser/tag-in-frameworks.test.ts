@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, inject, it, vi } from "vitest";
+import type { OpenStatusElement } from "../../src/element";
 import "../../src/element";
 import { FRAMEWORKS, type Mounted, putServerHtml } from "./tag/start";
 
 // The `<open-status>` tag inside a framework. Each component has a button that renders it again.
 // The fixed one sets the `hours` property to an object. With `changing`, the hours are JSON text,
-// and the framework replaces the fallback of the tag on the next render.
+// and the framework replaces the fallback of the tag on the next render, and takes the hours away on the
+// one after.
 
 const OPEN = "Open · closes at 6:00 PM";
 const CLOSED = "Closed · opens tomorrow at 9:00 AM";
@@ -79,6 +81,13 @@ describe.each(Object.entries(FRAMEWORKS))("the tag in %s", (name, start) => {
     expect(tag()).toBe(fromServer);
     expect(shown()).toBe(OPEN);
     expect(tag().textContent?.trim()).toBe("Other hours");
+
+    // Hours that were in the server HTML must not stay behind.
+    await again(mounted);
+    expect(tag().hasAttribute("state")).toBe(false);
+    expect((tag() as OpenStatusElement).label).toBeNull();
+    // The tag says that it has no schedule, which is what `null` means.
+    expect(reported.splice(0).join()).toContain("no schedule");
     await mounted.unmount();
     expect(reported).toEqual([]);
   });

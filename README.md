@@ -392,12 +392,13 @@ event statuschange, detail: { status: OpenStatus, label: string }
 - The schedule is JSON text in the `hours` attribute. For a long schedule written by hand, a
   `<script type="application/json">` child of the tag can hold it instead. Code can set the `hours`
   property to a definition, an `openingHours` object or JSON text.
-- The property goes before the attribute, and the attribute before the script. An empty `hours`
-  counts as none. A change to the one in use updates the label.
+- JSON text set as the property is written to the attribute, and `null` removes the attribute. An
+  object goes before the attribute, and the attribute before the script. An empty `hours` counts as
+  none. A change to the one in use updates the label.
 - `label` is the text the tag shows, or `null` while it shows what is inside it.
 - The label is in a shadow root, and the tag never changes what is inside it. So `textContent` gives
-  your plain hours, not the label as it did in 0.3, and CSS that hides or styles the children does
-  not reach the label.
+  your plain hours, not the label as it did in 0.3: read `label`, or listen to `statuschange`. CSS
+  for the children does not reach the label.
 - With a schedule that is missing or broken the tag shows what is inside it, and the problem is
   logged to the console. A schedule set in a later task, such as after a `fetch`, logs
   `no schedule` once and then works.
@@ -708,8 +709,9 @@ const hours = openingHours(withoutCmsKeys(stored) as ScheduleDefinition);
 const open = hours.isOpen(new Date("2027-01-04T10:00+01:00")); // → true
 ```
 
-To show the live status, print the stored JSON in the `hours` attribute with the escaping your
-templates use for attributes. In a WordPress theme, with the JSON in `$hours_json`:
+To show the live status, print the schedule as JSON in the `hours` attribute, without the keys the CMS
+added and with the escaping your templates use for attributes. In a WordPress theme, with that JSON in
+`$hours_json`:
 
 ```html
 <open-status hours="<?php echo esc_attr( $hours_json ); ?>">Opening hours: …</open-status>

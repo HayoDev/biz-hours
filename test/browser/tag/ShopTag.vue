@@ -10,7 +10,7 @@ const renders = ref(0);
 <template>
   <div :data-renders="renders">
     <button type="button" @click="renders++">Again</button>
-    <open-status v-if="changing" :hours="bikeShopJson">
+    <open-status v-if="changing" :hours="renders < 2 ? bikeShopJson : null">
       <span v-if="renders === 0">Opening hours</span>
       <b v-else>Other hours</b>
     </open-status>
