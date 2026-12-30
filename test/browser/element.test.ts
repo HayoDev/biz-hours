@@ -415,6 +415,90 @@ describe("<open-status>", () => {
     expect(logged()).toHaveLength(1);
   });
 
+  describe("when another script answers every rewrite", () => {
+    /** Ends the other script, so that a tag that never gives up fails the test and does not hang. */
+    const LIMIT = 500;
+
+    /** Runs `act` after every change in the tag, as a page translator does; returns the count. */
+    function compete(el: Element, act: () => void) {
+      const count = { runs: 0, stop: () => observer.disconnect() };
+      const observer = new MutationObserver(() => {
+        if (count.runs === LIMIT) return;
+        count.runs += 1;
+        act();
+      });
+      observer.observe(el, { childList: true, characterData: true, subtree: true });
+      return count;
+    }
+
+    /** Resolves only once the page gets to run its next task. */
+    const nextTask = (): Promise<void> =>
+      new Promise((resolve) => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = () => resolve();
+        channel.port2.postMessage(null);
+      });
+
+    /** Puts every bare text of the tag in a `<font>`, as page translators do. */
+    function wrap(el: Element): void {
+      for (const node of Array.from(el.childNodes)) {
+        if (node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim()) continue;
+        const font = document.createElement("font");
+        node.replaceWith(font);
+        font.append(node);
+      }
+    }
+
+    it.each<[string, (el: Element) => void]>([
+      ["wraps its text", wrap],
+      [
+        "writes to its text",
+        (el) => {
+          const label = el.firstChild as Text;
+          if (label.data !== "Translated") label.data = "Translated";
+        },
+      ],
+      [
+        "adds its own beside it",
+        (el) => {
+          if (el.lastChild?.nodeName !== "FONT") el.append(document.createElement("font"));
+        },
+      ],
+    ])("gives up on a label when the other %s", async (_what, act) => {
+      const el = spec();
+      await observed();
+      const other = compete(el, () => act(el));
+      el.append(" ");
+      await nextTask();
+      expect(other.runs).toBeLessThan(5);
+      other.stop();
+    });
+
+    it("tries once more with each new status", async () => {
+      const el = spec();
+      const other = compete(el, () => wrap(el));
+      el.append(" ");
+      await nextTask();
+      const before = other.runs;
+      advanceTo("2027-01-04T18:00+01:00");
+      await nextTask();
+      expect(shown(el)).toBe("Closed · opens tomorrow at 9:00 AM");
+      expect(other.runs).toBeGreaterThan(before);
+      expect(other.runs - before).toBeLessThan(5);
+      other.stop();
+    });
+  });
+
+  it("hides each piece of fallback that arrives while the page loads", async () => {
+    loading();
+    const el = spec();
+    for (const piece of ["Opening hours: ", "Monday to Friday"]) {
+      el.append(piece);
+      await observed();
+      expect(shown(el)).toBe(OPEN);
+    }
+  });
+
   it("stops when removed, and starts again when put back", () => {
     const el = spec();
     el.remove();

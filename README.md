@@ -397,7 +397,8 @@ event statuschange, detail: { status: OpenStatus, label: string }
   shows the fallback until they are there.
 - `statuschange` bubbles. It fires when the state, `nextUpdate` or the label differs from the last
   event of that tag.
-- If code on the page rewrites the content of the tag, the tag writes its label again.
+- If code on the page rewrites the content of the tag, the tag writes its label again, once. Should
+  that be rewritten too, as a page translator may do, it stays until the next status.
 - The tag and the script file need Chrome or Edge 93, Firefox 92, Safari 15.4, or later.
 
 The class `OpenStatusElement` and the type `StatusChangeDetail` are exported too.

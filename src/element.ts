@@ -77,6 +77,8 @@ export class OpenStatusElement extends Base {
   #told: string | null = null;
   /** The children taken out of the document while a status is shown. */
   #fallback: ChildNode[] = [];
+  /** Whether other content was already undone for this status; a second time would not end. */
+  #undone = false;
   /** The text of the script when it was last read. */
   #lastText: string | null = null;
   /** Whether something was logged since the last start. */
@@ -139,6 +141,7 @@ export class OpenStatusElement extends Base {
   readonly #restart = (): void => {
     if (!this.#connected) return;
     this.#halt();
+    this.#undone = false;
     this.#reported = false;
     const place = this.#place();
     if (!place) return;
@@ -155,6 +158,7 @@ export class OpenStatusElement extends Base {
         { closingSoon: this.#soon("closing-soon"), openingSoon: this.#soon("opening-soon") },
         (status) => {
           if (run !== this.#run) return;
+          this.#undone = false;
           const label = statusText(status, { locale, words } as StatusTextOptions);
           this.#show(label);
           this.setAttribute("state", status.state);
@@ -297,14 +301,21 @@ export class OpenStatusElement extends Base {
   }
 
   // The tag's own writes leave the script and the label as they were last written, and add no other
-  // child, so they end here without another write.
+  // child, so they end here without another write. Another script may answer each write with its
+  // own, as page translators can, so what it did is undone once and then left until the next status.
   readonly #onMutation = (): void => {
     const text = this.#script()?.textContent ?? null;
     if (text !== this.#lastText) this.#restart();
-    else if (this.#shownText === null) return;
+    else if (this.#shownText === null || this.#undone) return;
     else if (this.#label?.parentNode !== this || this.#label.data !== this.#shownText) {
+      this.#undone = true;
       this.#show(this.#shownText);
-    } else this.#hideFallback();
+    } else {
+      const kept = this.#fallback.length;
+      this.#hideFallback();
+      // While the page loads, the fallback may arrive in pieces.
+      this.#undone = this.#fallback.length > kept && document.readyState !== "loading";
+    }
   };
 }
 
