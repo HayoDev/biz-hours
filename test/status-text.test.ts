@@ -6,7 +6,8 @@ import type { ScheduleDefinition } from "../src/types";
 import { bikeShopDef, STOCKHOLM } from "./fixtures";
 
 /** Intl separates with non-breaking and thin spaces, which differ between locale data versions. */
-const n = (text: string): string => text.replace(/\s+/g, " ");
+// One for one, so that a doubled space still shows.
+const n = (text: string): string => text.replace(/\s/g, " ");
 
 const shop = openingHours(bikeShopDef);
 /** A moment on the Stockholm clock, in winter. */
