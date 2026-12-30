@@ -29,3 +29,17 @@ export const SEASONAL = {
     "2027-05-17": ["12:00-16:00"], // one special Monday inside the season
   },
 } satisfies ScheduleDefinition;
+
+const DAYTIME = ["09:00-18:00"] as const;
+/** The shop of the live-status tests; 2027-01-04 is a Monday, at +01:00 there. */
+export const bikeShopDef = {
+  timeZone: STOCKHOLM,
+  week: {
+    mon: DAYTIME,
+    tue: DAYTIME,
+    wed: DAYTIME,
+    thu: DAYTIME,
+    fri: DAYTIME,
+    sat: ["10:00-14:00"],
+  },
+} satisfies ScheduleDefinition;

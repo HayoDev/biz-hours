@@ -12,5 +12,5 @@
     "skipLibCheck": true
   },
   "include": ["src", "test"],
-  "exclude": ["test/temporal", "test/consumer"]
+  "exclude": ["test/temporal", "test/consumer", "test/nodom", "test/browser/*.test.tsx"]
 }

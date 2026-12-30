@@ -9,5 +9,5 @@
     "types": [],
     "skipLibCheck": false
   },
-  "include": ["esm.ts", "cjs.cts"]
+  "include": ["esm.ts", "cjs.cts", "../nodom/canary.ts"]
 }

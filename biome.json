@@ -20,5 +20,19 @@
   "linter": {
     "enabled": true,
     "rules": { "preset": "recommended" }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["examples/frameworks/*.svelte"],
+      "html": { "formatter": { "indentScriptAndStyle": true } }
+    },
+    {
+      "includes": ["examples/frameworks/*.svelte", "examples/frameworks/*.vue"],
+      "linter": { "rules": { "correctness": { "noUnusedVariables": "off" } } }
+    },
+    {
+      "includes": ["examples/frameworks/react-tag.tsx"],
+      "linter": { "rules": { "security": { "noDangerouslySetInnerHtml": "off" } } }
+    }
+  ]
 }

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { formatHours, formatWeek } from "../src/format";
 import { OpeningHoursError, openingHours, validate } from "../src/index";
 import { fromSchemaOrg, toSchemaOrg } from "../src/schema-org";
+import { openStatus, statusText, watchStatus } from "../src/status";
 import type { ScheduleDefinition } from "../src/types";
 
 // Every `ts` block of the README is copied here between `// readme` and `// readme end`, without its
@@ -26,13 +27,13 @@ const readme = read("../README.md");
 const tsBlocks = (text: string): string[] =>
   [...text.matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map((match) => match[1] ?? "");
 const readmeBlocks = tsBlocks(readme);
-const IMPORT = /^import .* from "biz-hours(?:\/format|\/schema-org)?";$/gm;
+const IMPORT = /^import .* from "biz-hours(?:\/format|\/schema-org|\/status)?";$/gm;
 
-/** The opening fences that are neither run (`ts`) nor left out on purpose (`bash`, `text`). */
+/** The opening fences that are neither run (`ts`) nor left out on purpose. */
 function unknownFences(text: string): string[] {
   const fences = text.match(/^[ \t]*(```|~~~).*$/gm) ?? [];
   // Fences open and close in turn, so every other one opens a block.
-  return fences.filter((line, i) => i % 2 === 0 && !/^```(ts|bash|text)$/.test(line));
+  return fences.filter((line, i) => i % 2 === 0 && !/^```(ts|bash|text|html)$/.test(line));
 }
 
 /** The entry point that each function is exported from. */
@@ -44,6 +45,9 @@ const ENTRIES = new Map([
   ["formatWeek", "biz-hours/format"],
   ["toSchemaOrg", "biz-hours/schema-org"],
   ["fromSchemaOrg", "biz-hours/schema-org"],
+  ["openStatus", "biz-hours/status"],
+  ["statusText", "biz-hours/status"],
+  ["watchStatus", "biz-hours/status"],
 ]);
 
 /** The functions a block uses or imports without importing them from their own entry point. */
@@ -105,6 +109,103 @@ describe("README examples", () => {
     expect(open).toBe(true);
     expect(change).toEqual({ type: "closes", at: new Date("2027-01-04T17:00:00.000Z") });
     expect(christmas).toMatchObject({ ranges: [], exception: true });
+  });
+
+  it("live status with the three functions", () => {
+    // readme
+    const bikeShop: ScheduleDefinition = {
+      timeZone: "Europe/Stockholm",
+      week: { mon: ["09:00-18:00"], tue: ["09:00-18:00"], sat: ["10:00-14:00"] },
+    };
+
+    const status = openStatus(bikeShop, {
+      at: new Date("2027-01-04T17:45+01:00"), // a Monday; leave `at` out to ask about now
+      closingSoon: { minutes: 30 },
+    });
+    const state = status.state; // → "closing-soon"
+    const label = statusText(status); // → "Closing soon · 6:00 PM"
+
+    const labels: string[] = [];
+    const stop = watchStatus(bikeShop, { closingSoon: { minutes: 30 } }, (current) => {
+      labels.push(statusText(current)); // at once, and again after each change
+    });
+    stop(); // when the label leaves the page
+    // readme end
+    expect(state).toBe("closing-soon");
+    expect(plain(label)).toBe("Closing soon · 6:00 PM");
+    expect(labels).toHaveLength(1);
+  });
+
+  it("a status in Swedish", () => {
+    // readme
+    const status = openStatus(
+      { timeZone: "Europe/Stockholm", week: { mon: ["09:00-18:00"] } },
+      { at: new Date("2027-01-04T10:00+01:00") },
+    );
+    const label = statusText(status, {
+      locale: "sv-SE",
+      words: {
+        open: "Öppet · stänger {day} {time}",
+        closingSoon: "Stänger snart · {time}",
+        closed: "Stängt · öppnar {day} {time}",
+        openingSoon: "Öppnar snart · {time}",
+        alwaysOpen: "Öppet dygnet runt",
+        closedUntilFurtherNotice: "Stängt",
+      },
+    }); // → "Öppet · stänger 18:00"
+    // readme end
+    expect(plain(label)).toBe("Öppet · stänger 18:00");
+  });
+
+  it("the status API", () => {
+    // readme
+    const status = openStatus(
+      { timeZone: "Europe/Stockholm", week: { mon: ["09:00-18:00"] } },
+      { at: new Date("2027-01-04T10:00+01:00") },
+    );
+    const open = status.isOpen; // → true
+    const change = status.change; // → { type: "closes", at: 2027-01-04T17:00:00.000Z }
+    const next = status.nextUpdate; // → 2027-01-04T17:00:00.000Z
+    // readme end
+    expect(open).toBe(true);
+    expect(change).toEqual({ type: "closes", at: new Date("2027-01-04T17:00:00.000Z") });
+    expect(next).toEqual(new Date("2027-01-04T17:00:00.000Z"));
+  });
+
+  it("the default texts of the table", () => {
+    const rows = [...readme.matchAll(/^\| (?:Open|Closed|Within)[^|]*\| (.*?) *\|$/gm)];
+    const week = { mon: ["09:00-18:00"], tue: ["09:00-18:00"] } as const;
+    const text = (at: string, def: ScheduleDefinition = { timeZone: "Europe/Stockholm", week }) =>
+      plain(
+        statusText(
+          openStatus(def, {
+            at: new Date(`${at}+01:00`),
+            closingSoon: { minutes: 30 },
+            openingSoon: { minutes: 30 },
+          }),
+        ),
+      );
+    const timeZone = "Europe/Stockholm";
+    const always = { mon: ["00:00-24:00"], tue: ["00:00-24:00"], wed: ["00:00-24:00"] } as const;
+
+    expect(rows.map((row) => row[1])).toEqual([
+      text("2027-01-04T10:00"),
+      text("2027-01-04T17:45"),
+      text("2027-01-04T07:00"),
+      text("2027-01-04T08:45"),
+      text("2027-01-04T19:00"),
+      text("2027-01-06T10:00"),
+      text("2026-12-28T10:00", {
+        timeZone,
+        week: { thu: ["09:00-18:00"] },
+        exceptions: { "2026-12-28/2027-01-06": [] },
+      }),
+      text("2027-01-04T10:00", {
+        timeZone,
+        week: { ...always, thu: always.mon, fri: always.mon, sat: always.mon, sun: always.mon },
+      }),
+      text("2027-01-04T10:00", { timeZone, week: {} }),
+    ]);
   });
 
   it("the schedule format", () => {

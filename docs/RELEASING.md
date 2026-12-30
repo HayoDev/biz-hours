@@ -91,7 +91,7 @@ git switch main
 git pull
 ```
 
-`npm run check` builds the package. Do not skip it.
+`npm run check` builds the package. Do not skip it. It also runs tests in Chromium, so run `npx playwright install chromium` once first.
 
 `npm login` and `npm publish` each ask for your two-factor code.
 

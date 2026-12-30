@@ -78,6 +78,20 @@ jobs:
       - run: npm ci
       - run: npm run test:tz
 
+  test-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -101,7 +115,7 @@ jobs:
 
   # The one status check to require on main.
   ci:
-    needs: [test, smoke-node20, test-temporal, test-tz, checks]
+    needs: [test, smoke-node20, test-temporal, test-tz, test-browser, checks]
     # Always run: a skipped required check would count as passed.
     if: always()
     runs-on: ubuntu-latest
@@ -113,10 +127,11 @@ jobs:
           SMOKE_NODE20: ${{ needs.smoke-node20.result }}
           TEST_TEMPORAL: ${{ needs.test-temporal.result }}
           TEST_TZ: ${{ needs.test-tz.result }}
+          TEST_BROWSER: ${{ needs.test-browser.result }}
           CHECKS: ${{ needs.checks.result }}
         run: |
-          echo "test=$TEST smoke-node20=$SMOKE_NODE20 test-temporal=$TEST_TEMPORAL test-tz=$TEST_TZ checks=$CHECKS"
-          for result in "$TEST" "$SMOKE_NODE20" "$TEST_TEMPORAL" "$TEST_TZ" "$CHECKS"; do
+          echo "test=$TEST smoke-node20=$SMOKE_NODE20 test-temporal=$TEST_TEMPORAL test-tz=$TEST_TZ test-browser=$TEST_BROWSER checks=$CHECKS"
+          for result in "$TEST" "$SMOKE_NODE20" "$TEST_TEMPORAL" "$TEST_TZ" "$TEST_BROWSER" "$CHECKS"; do
             if [ "$result" != "success" ]; then
               echo "A job did not succeed."
               exit 1

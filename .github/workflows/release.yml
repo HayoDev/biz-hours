@@ -66,5 +66,11 @@ jobs:
             exit 1
           fi
       - run: npm ci
+      # The check runs the browser tests. A tag from before them has no Playwright installed,
+      # and npx would then fetch the latest one into this job.
+      - run: |
+          if [ -x node_modules/.bin/playwright ]; then
+            npx playwright install --with-deps chromium
+          fi
       - run: npm run check
       - run: npm publish

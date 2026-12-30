@@ -1,5 +1,7 @@
 # biz-hours
 
+**Opening hours for any website. No framework needed, and it works with all of them.**
+
 <a href="https://github.com/HayoDev/biz-hours/releases/tag/v0.2.0">
   <img src="https://raw.githubusercontent.com/HayoDev/biz-hours/main/docs/biz-hours.webp" width="960" alt="At 01:00 on Sunday a noodle bar is full, but its website says closed. Saturday's hours, 18:00 to 02:00, end on Sunday. bar.isOpen() returns true and the website says open.">
 </a>
@@ -34,6 +36,108 @@ const christmas = bikeShop.on("2027-12-25"); // → no ranges, exception: true
 ```
 
 Leave out the argument of `isOpen` or `nextChange` to ask about now.
+
+## Live status
+
+"Open · closes at 6:00 PM", kept up to date while the page is open. On any web page, with no
+framework and no build step, load one script and write one tag:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/biz-hours@0.3/dist/open-status.js"></script>
+
+<open-status closing-soon="30">
+  <script type="application/json">
+    { "timeZone": "Europe/Stockholm", "week": { "mon": ["09:00-18:00"] } }
+  </script>
+  Opening hours: Monday 09:00–18:00
+</open-status>
+```
+
+The script holds all it needs and is under 8 kB gzipped. With a bundler,
+`import "biz-hours/element"` registers the tag instead. Until the script has run, the tag shows
+what is inside it, so a cached page or a page without JavaScript shows your plain hours and never a
+wrong status.
+
+The label is ordinary text in the page, so your CSS applies to it. The current state is in the
+`state` attribute: `open`, `closing-soon`, `closed` or `opening-soon`.
+
+```html
+<style>
+  open-status[state="closed"] {
+    color: firebrick;
+  }
+</style>
+```
+
+Add `aria-live="polite"` to the tag if changes should be read out.
+
+In JavaScript, `openStatus` returns the status as data, `statusText` writes the label and
+`watchStatus` calls you again when either can have changed:
+
+```ts
+import type { ScheduleDefinition } from "biz-hours";
+import { openStatus, statusText, watchStatus } from "biz-hours/status";
+
+const bikeShop: ScheduleDefinition = {
+  timeZone: "Europe/Stockholm",
+  week: { mon: ["09:00-18:00"], tue: ["09:00-18:00"], sat: ["10:00-14:00"] },
+};
+
+const status = openStatus(bikeShop, {
+  at: new Date("2027-01-04T17:45+01:00"), // a Monday; leave `at` out to ask about now
+  closingSoon: { minutes: 30 },
+});
+const state = status.state; // → "closing-soon"
+const label = statusText(status); // → "Closing soon · 6:00 PM"
+
+const labels: string[] = [];
+const stop = watchStatus(bikeShop, { closingSoon: { minutes: 30 } }, (current) => {
+  labels.push(statusText(current)); // at once, and again after each change
+});
+stop(); // when the label leaves the page
+```
+
+The default texts, with times on the clock of the place, not the visitor's:
+
+| Moment                                  | Default text                        |
+| --------------------------------------- | ----------------------------------- |
+| Open, closes today or within 24 hours   | Open · closes at 6:00 PM            |
+| Within `closingSoon`                    | Closing soon · 6:00 PM              |
+| Closed, opens later today               | Closed · opens at 9:00 AM           |
+| Within `openingSoon`                    | Opening soon · 9:00 AM              |
+| Closed, opens tomorrow                  | Closed · opens tomorrow at 9:00 AM  |
+| Closed, opens 2 to 6 days from today    | Closed · opens Monday at 9:00 AM    |
+| Closed, opens later than that           | Closed · opens January 7 at 9:00 AM |
+| Open, with no closing within 366 days   | Open 24 hours                       |
+| Closed, with no opening within 366 days | Closed                              |
+
+A closing more than 24 hours away is named by its day in the same way.
+
+English is built in. For another language, pass `locale` and all six phrases; `{time}` and `{day}`
+are filled in by `Intl`:
+
+```ts
+import { openStatus, statusText } from "biz-hours/status";
+
+const status = openStatus(
+  { timeZone: "Europe/Stockholm", week: { mon: ["09:00-18:00"] } },
+  { at: new Date("2027-01-04T10:00+01:00") },
+);
+const label = statusText(status, {
+  locale: "sv-SE",
+  words: {
+    open: "Öppet · stänger {day} {time}",
+    closingSoon: "Stänger snart · {time}",
+    closed: "Stängt · öppnar {day} {time}",
+    openingSoon: "Öppnar snart · {time}",
+    alwaysOpen: "Öppet dygnet runt",
+    closedUntilFurtherNotice: "Stängt",
+  },
+}); // → "Öppet · stänger 18:00"
+```
+
+For Angular, Preact, React, Solid, Svelte and Vue, see
+[live status in a framework](docs/frameworks.md).
 
 ## The schedule format
 
@@ -225,6 +329,84 @@ const result = fromSchemaOrg(written.openingHoursSpecification, {
 ```
 
 The type `OpeningHoursSpecification` is exported too.
+
+### `biz-hours/status`
+
+```text
+openStatus(hours, options?: { at?: MomentInput; closingSoon?: Soon; openingSoon?: Soon }): OpenStatus
+statusText(status: OpenStatus, options?: { locale?, words? }): string
+watchStatus(hours, options: { closingSoon?, openingSoon? }, callback: (status) => void): () => void
+  hours: a ScheduleDefinition or an openingHours object
+  Soon: { hours?: number; minutes?: number }
+  OpenStatus: { state, isOpen, change, nextUpdate, at, timeZone }
+```
+
+```ts
+import { openStatus } from "biz-hours/status";
+
+const status = openStatus(
+  { timeZone: "Europe/Stockholm", week: { mon: ["09:00-18:00"] } },
+  { at: new Date("2027-01-04T10:00+01:00") },
+);
+const open = status.isOpen; // → true
+const change = status.change; // → { type: "closes", at: 2027-01-04T17:00:00.000Z }
+const next = status.nextUpdate; // → 2027-01-04T17:00:00.000Z
+```
+
+- A broken schedule throws `OpeningHoursError`. A definition is read once for each object, so
+  changing that object later has no effect: pass a new object to change the hours.
+- `change` is what `nextChange(at)` returns. `nextUpdate` is the next moment at which the state or
+  the label can differ. It is `null` when nothing changes, or when the next change is more than
+  366 days ahead.
+- Without `closingSoon` and `openingSoon` the "soon" states do not occur. A length is rounded to
+  whole milliseconds. An option that is not an object, or a part that is negative or not a finite
+  number, throws `TypeError`.
+- `statusText` writes times as `Intl` does with `timeStyle: "short"`. A phrase is a template with
+  `{time}` and `{day}`, or a function of `{ time, day }`. `locale` is `en` unless you set it, and any
+  language but English needs all six phrases, or `statusText` throws `TypeError`.
+- `watchStatus` calls back before it returns, then when the state or `nextUpdate` changes. In a
+  browser it also looks again when the tab becomes visible, and when the window is shown or
+  focused.
+- It keeps one timer until you call the function it returns, also for hours that never change. In
+  Node that timer keeps the process running.
+
+The types `HoursInput`, `OpenStatus`, `Soon`, `StatusOptions`, `StatusPhrase`, `StatusState`,
+`StatusTextOptions`, `StatusWords` and `WatchOptions` are exported too.
+
+### `biz-hours/element`
+
+```text
+<open-status>
+  closing-soon, opening-soon: minutes
+  locale
+  text-open, text-closing-soon, text-closed, text-opening-soon,
+  text-always-open, text-closed-until-further-notice
+  state: set by the tag
+tag.hours: ScheduleDefinition | OpeningHours | null
+event statuschange, detail: { status: OpenStatus, label: string }
+```
+
+- Importing the module registers the tag. On a server, importing it does not throw.
+- The schedule is the `hours` property, or else the JSON in a `script[type="application/json"]`
+  child. Setting the property, or changing the JSON while the property is not set, updates the label.
+- A schedule that is missing or broken leaves the inside of the tag as it was, and the problem is
+  logged to the console. A schedule set in a later task, such as after a `fetch`, logs
+  `no schedule` once and then works.
+- A bad `closing-soon`, `opening-soon` or `locale` value is logged, not thrown. A bad
+  `closing-soon` or `opening-soon` is ignored and the live label still shows; an invalid `locale`
+  shows the fallback.
+- A language other than English needs all six `text-*` attributes. When you change the language of
+  a tag that is on the page, set the phrases before `locale`; otherwise it logs the missing ones and
+  shows the fallback until they are there.
+- `statuschange` bubbles. It fires when the state, `nextUpdate` or the label differs from the last
+  event of that tag, and again when the tag is put back on the page or recovers from the fallback.
+  The first event fires as soon as the tag starts, so add the listener on `document` before the
+  script loads.
+- If code on the page rewrites the content of the tag, the tag writes its label again, once. Should
+  that be rewritten too, as a page translator may do, it stays until the next status.
+- The tag and the script file need Chrome or Edge 93, Firefox 92, Safari 15.4, or later.
+
+The class `OpenStatusElement` and the type `StatusChangeDetail` are exported too.
 
 ## `Date`, numbers and Temporal
 
@@ -530,7 +712,9 @@ const open = hours.isOpen(new Date("2027-01-04T10:00+01:00")); // → true
 
 ## Roadmap
 
-Importing the opening hours that Google Places returns is an idea for later. It is not a promise.
+Ideas for later releases, in this order, none of them a promise: hooks for React, Preact, Vue,
+Svelte, Solid and Angular; then times to pick from the opening hours; and importing the hours that
+Google Places returns.
 
 ## Licence
 
