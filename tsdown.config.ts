@@ -31,8 +31,9 @@ export default defineConfig([
     exports: false,
     // The first build cleans `dist` for both.
     clean: false,
-    // Without this the name is `open-status.iife.js`.
-    outputOptions: { entryFileNames: "[name].js" },
+    // Without the name it would be `open-status.iife.js`. ASCII, as a server may send the file
+    // without a charset to a page that is not UTF-8.
+    outputOptions: { entryFileNames: "[name].js", charset: "ascii" },
     // The file sets no global name, so there is none to give for the exports of the entry.
     inputOptions: { checks: { missingNameOptionForIifeExport: false } },
   },

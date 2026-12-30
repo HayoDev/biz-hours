@@ -46,6 +46,14 @@ describe("dist/open-status.js", () => {
     expect(page.customElements.get("open-status")).toBeDefined();
   });
 
+  // A server may send it without a charset, to a page that is not UTF-8.
+  it("is ASCII only", async () => {
+    const code = await (await fetch("/dist/open-status.js")).text();
+
+    expect(code).toContain("open-status");
+    expect([...code].filter((char) => char > "\x7f")).toEqual([]);
+  });
+
   it("sets no global name", async () => {
     const keys = async (html: string): Promise<string[]> =>
       Object.getOwnPropertyNames(await load(html)).sort();
