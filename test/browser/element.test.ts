@@ -120,6 +120,15 @@ describe("<open-status>", () => {
     expect(inside.getClientRects().length).toBeGreaterThan(0);
   });
 
+  it("draws a ::before of the page's CSS beside the label", () => {
+    const el = spec();
+    const before = el.getBoundingClientRect().width;
+    const style = document.createElement("style");
+    style.textContent = 'open-status[state]::before { content: "● "; }';
+    document.body.append(style);
+    expect(el.getBoundingClientRect().width).toBeGreaterThan(before);
+  });
+
   it("updates itself", () => {
     const el = spec();
     advanceTo("2027-01-04T18:00+01:00");

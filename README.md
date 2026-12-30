@@ -55,13 +55,63 @@ framework and no build step, load one script and write one tag:
 </open-status>
 ```
 
-It is the same tag in a CMS template and in Angular, Preact, React, Solid, Svelte and Vue: see
-[hours from a CMS](#hours-from-a-cms) and [live status in a framework](docs/frameworks.md).
+The script holds all it needs and is under 8 kB gzipped. For WordPress and other systems, see
+[hours from a CMS](#hours-from-a-cms). Until the script has run, the tag shows what is inside it, so
+a cached page or a page without JavaScript shows your plain hours and never a wrong status.
 
-The script holds all it needs and is under 8 kB gzipped. With a bundler,
-`import "biz-hours/element"` registers the tag instead. Until the script has run, the tag shows
-what is inside it, so a cached page or a page without JavaScript shows your plain hours and never a
-wrong status.
+### In a framework
+
+biz-hours has no React, Vue or other framework components, and needs none. It is plain functions and
+one HTML tag, and you use either in a component of your own. With the tag, import `biz-hours/element`
+in place of the script. In React, Next.js and React Router, your component can look like this; in
+TypeScript, add the [type of the tag](docs/frameworks.md#react) too:
+
+```tsx
+"use client";
+import "biz-hours/element";
+
+const hours = JSON.stringify({
+  timeZone: "Europe/Stockholm",
+  week: { mon: ["09:00-18:00"], sat: ["10:00-14:00"] },
+});
+
+export function ShopStatus() {
+  return (
+    <open-status hours={hours} closing-soon="30" suppressHydrationWarning>
+      Opening hours: Monday 09:00–18:00, Saturday 10:00–14:00
+    </open-status>
+  );
+}
+```
+
+The hours are in the HTML that the server sends, so this works with server rendering and static
+pages. The other frameworks differ only in how they write an attribute, and some need one setting:
+
+| You use                        | See                                                                                                                                                |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| React, Next.js, React Router   | [React](docs/frameworks.md#react)                                                                                                                  |
+| Vue, Nuxt                      | [Vue](docs/frameworks.md#vue), with the setting that both need                                                                                     |
+| Astro                          | [Astro](docs/frameworks.md#astro)                                                                                                                  |
+| Angular, Preact, Solid, Svelte | [Angular](docs/frameworks.md#angular), [Preact](docs/frameworks.md#preact), [Solid](docs/frameworks.md#solid), [Svelte](docs/frameworks.md#svelte) |
+
+### The tag or the functions
+
+The tag is a thin layer over plain functions, and you can use those on their own:
+
+| You want                                          | Use                                                                       |
+| ------------------------------------------------- | ------------------------------------------------------------------------- |
+| A live label with little code                     | the `<open-status>` tag                                                   |
+| Your own markup, or the status as data            | `watchStatus` in [your component](docs/frameworks.md#a-label-of-your-own) |
+| One answer, such as "can we take this order now?" | `isOpen` or `openStatus`, also on a server                                |
+
+A status worked out once, on a server or in a build, is wrong as soon as the place opens or closes.
+The tag and `watchStatus` keep it current in the browser.
+
+### Change the words and the look
+
+The tag shows one line of text. Its words are in the [table below](#the-functions), and you can
+replace them: `text-open="Open until {time}"`. For another language set `locale` and all six
+`text-*` attributes. For more than one line, use the functions.
 
 Style the tag, and the label follows: it takes its colour and font. The current state is in the
 `state` attribute: `open`, `closing-soon`, `closed` or `opening-soon`.
@@ -71,10 +121,15 @@ Style the tag, and the label follows: it takes its colour and font. The current 
   open-status[state="closed"] {
     color: firebrick;
   }
+  open-status[state]::before {
+    content: "● ";
+  }
 </style>
 ```
 
 Add `aria-live="polite"` to the tag if changes should be read out.
+
+### The functions
 
 In JavaScript, `openStatus` returns the status as data, `statusText` writes the label and
 `watchStatus` calls you again when either can have changed:

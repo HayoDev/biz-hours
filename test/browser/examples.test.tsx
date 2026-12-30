@@ -13,6 +13,7 @@ import { createApp } from "vue";
 import { ShopStatus as AngularStatus } from "../../examples/frameworks/angular";
 import { ShopStatus as PreactStatus } from "../../examples/frameworks/preact";
 import { ShopStatus as ReactStatus } from "../../examples/frameworks/react";
+import { ShopStatus as ReactShort } from "../../examples/frameworks/react-short";
 import { ShopStatus as SolidStatus } from "../../examples/frameworks/solid";
 import SvelteStatus from "../../examples/frameworks/svelte.svelte";
 import VueStatus from "../../examples/frameworks/vue.vue";
@@ -132,6 +133,12 @@ describe("the example with the tag", () => {
 
     await expectClean(stop);
   });
+});
+
+it("shows the status with the React component of the README", async () => {
+  await mount(<ReactShort />);
+  expect(container.querySelector("open-status")?.label).toBe(OPEN);
+  await expectClean(() => act(async () => root?.unmount()));
 });
 
 describe("the example with a label of your own", () => {
