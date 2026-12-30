@@ -18,7 +18,7 @@ export default defineConfig({
       },
       {
         // The Svelte and Vue examples are compiled for their mount tests.
-        plugins: [svelte(), vue()],
+        plugins: [svelte({ configFile: false }), vue()],
         // The framework examples import the package by name; here that is the source.
         resolve: {
           alias: {
