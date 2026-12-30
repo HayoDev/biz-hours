@@ -95,7 +95,7 @@ function partsOf(status: OpenStatus, locales: string[]): { time: string; day: st
   const time = write({ timeStyle: "short" });
   // "Closes at 2:00 AM" needs no day, though that is tomorrow.
   const soonEnough = change.type === "closes" && change.at.getTime() - at.getTime() <= MS_PER_DAY;
-  let day = "";
+  let day: string;
   if (days === 0 || soonEnough) day = "";
   else if (days === 1) {
     day = new Intl.RelativeTimeFormat(locales, { numeric: "auto" }).format(1, "day");
