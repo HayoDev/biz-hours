@@ -7,6 +7,12 @@ import { definition, RUNS, TIMEOUT, ZONES } from "./generators";
 
 const DAY = 86_400_000;
 
+/**
+ * The longest span `between` measures: 100 times 366 days. A week with one open minute takes
+ * `add` further than that for a few thousand minutes, and `between` then throws by design.
+ */
+const BETWEEN_LIMIT = 100 * 366 * DAY;
+
 /** Anywhere, and often near a clock change or the date that Apia skipped. */
 const moment = fc.oneof(
   { weight: 3, arbitrary: fc.integer({ min: Date.UTC(1970, 0, 1), max: Date.UTC(2101, 0, 1) }) },
@@ -40,6 +46,19 @@ function pastSkippedDate(zone: string, at: number): boolean {
 }
 
 describe("working time properties", () => {
+  it("add reaches further than between measures when a week has one open minute", () => {
+    const hours = openingHours({
+      timeZone: "Pacific/Apia",
+      week: { mon: [], tue: ["02:28-02:29"], wed: [], thu: [], fri: [], sat: [], sun: [] },
+      exceptions: {},
+    });
+    const at = 1_100_274_155_801;
+    const end = hours.add(at, { minutes: 5230 });
+    expect(end).not.toBeNull();
+    expect((end ?? at) - at).toBeGreaterThan(BETWEEN_LIMIT);
+    expect(() => hours.between(at, end ?? at)).toThrow("at most 100 years apart");
+  });
+
   it(
     "between undoes add",
     async () => {
@@ -47,7 +66,8 @@ describe("working time properties", () => {
         fc.property(scenario, minutes, ({ def, at }, amount) => {
           const hours = openingHours(def);
           const end = hours.add(at, { minutes: amount });
-          if (end !== null) expect(hours.between(at, end)).toBe(amount * 60_000);
+          if (end === null || end - at > BETWEEN_LIMIT) return;
+          expect(hours.between(at, end)).toBe(amount * 60_000);
         }),
         { numRuns: RUNS },
       );
@@ -62,7 +82,8 @@ describe("working time properties", () => {
         fc.property(scenario, minutes, ({ def, at }, amount) => {
           const hours = openingHours(def);
           const start = hours.subtract(at, { minutes: amount });
-          if (start !== null) expect(hours.between(start, at)).toBe(amount * 60_000);
+          if (start === null || at - start > BETWEEN_LIMIT) return;
+          expect(hours.between(start, at)).toBe(amount * 60_000);
         }),
         { numRuns: RUNS },
       );
