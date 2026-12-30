@@ -1,5 +1,8 @@
+import { fileURLToPath } from "node:url";
 import { playwright } from "@vitest/browser-playwright";
 import { configDefaults, defineConfig } from "vitest/config";
+
+const source = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
 export default defineConfig({
   test: {
@@ -12,6 +15,13 @@ export default defineConfig({
         },
       },
       {
+        // The framework examples import the package by name; here that is the source.
+        resolve: {
+          alias: {
+            "biz-hours/status": source("./src/status.ts"),
+            "biz-hours/element": source("./src/element.ts"),
+          },
+        },
         test: {
           name: "browser",
           include: ["test/browser/**/*.test.{ts,tsx}"],

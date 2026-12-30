@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM"],
+    "jsx": "react-jsx",
+    "experimentalDecorators": true,
+    "paths": {
+      "biz-hours/status": ["../../src/status.ts"],
+      "biz-hours/element": ["../../src/element.ts"]
+    }
+  },
+  "include": ["*.ts", "*.tsx", "../../test/browser/react.test.tsx"],
+  "exclude": []
+}
