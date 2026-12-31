@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/HayoDev/biz-hours/compare/v0.4.0...v0.4.1) (2026-12-31)
+
+
+### Documentation
+
+* ask for requests in place of the roadmap ([709c732](https://github.com/HayoDev/biz-hours/commit/709c732f5ca6f99fb4f39f5054ea7b0b0b662cf9))
+
 ## [0.4.0](https://github.com/HayoDev/biz-hours/compare/v0.3.0...v0.4.0) (2026-12-30)
 
 
