@@ -62,7 +62,7 @@ const RANGE = /^(\d{2}):(\d{2})-(\d{2}):(\d{2})$/;
 /** A range in minutes, or what is wrong with it. */
 function readRange(s: unknown): MinuteRange | string[] {
   const match = typeof s === "string" ? RANGE.exec(s) : null;
-  if (!match) return ["not a range in HH:MM-HH:MM form"];
+  if (!match) return ["not in the form 09:00-17:00"];
   const [startHour, startMinute, endHour, endMinute] = match.slice(1).map(Number) as [
     number,
     number,

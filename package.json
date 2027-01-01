@@ -1,7 +1,7 @@
 {
   "name": "biz-hours",
   "version": "0.4.1",
-  "description": "Zero-dependency business hours: a live open-now status for any website, next change, display hours and working-time maths from a JSON schedule, in the place's own time zone.",
+  "description": "Business hours and opening hours: is it open now, when does it change, and SLA deadlines that add business hours or business days to a date. Time zones, late nights and clock changes handled. Zero dependencies.",
   "keywords": [
     "business hours",
     "opening hours",
@@ -9,6 +9,10 @@
     "working days",
     "business days",
     "open now",
+    "sla",
+    "deadline",
+    "add business hours",
+    "add business days",
     "time zone",
     "temporal",
     "schema.org",
