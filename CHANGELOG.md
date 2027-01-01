@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/HayoDev/biz-hours/compare/v0.4.1...v0.4.2) (2027-01-01)
+
+
+### Fixes
+
+* show an example range in the error for a malformed one ([#19](https://github.com/HayoDev/biz-hours/issues/19)) ([338e3c2](https://github.com/HayoDev/biz-hours/commit/338e3c25524103ee73a6a1969542a75d9d5c5c94))
+
 ## [0.4.1](https://github.com/HayoDev/biz-hours/compare/v0.4.0...v0.4.1) (2026-12-31)
 
 

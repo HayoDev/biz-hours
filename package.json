@@ -1,6 +1,6 @@
 {
   "name": "biz-hours",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Business hours and opening hours: is it open now, when does it change, and SLA deadlines that add business hours or business days to a date. Time zones, late nights and clock changes handled. Zero dependencies.",
   "keywords": [
     "business hours",
