@@ -16,6 +16,23 @@ current browsers.
 
 Try it with your own hours on the [demo page](https://hayodev.github.io/biz-hours/).
 
+## When to use it
+
+Use biz-hours when the answer depends on when a place is open:
+
+| You need to                                             | Use                                       |
+| ------------------------------------------------------- | ----------------------------------------- |
+| Show whether a shop is open now, and until when         | [the tag or `openStatus`](#live-status)   |
+| Accept an order only during opening hours               | [`isOpen`](#api)                          |
+| Find an SLA deadline, such as 8 business hours from now | [`add` with `hours`](#working-time)       |
+| Add business days to a date, such as 3 days to deliver  | [`add` with `days`](#working-time)        |
+| Measure a response time in business hours               | [`between`](#working-time)                |
+| List the week's opening hours on a page                 | [`week` and `biz-hours/format`](#display) |
+
+Use something else to read text such as "next Friday", for general date handling, for booking, or
+for a list of public holidays: you pass your own closed dates. See
+[what it does not do](#what-it-does-not-do).
+
 ## Install
 
 ```bash

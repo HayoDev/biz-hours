@@ -223,11 +223,11 @@ describe("validate issues", () => {
 
   it("rejects something that is not a range", () => {
     for (const bad of ["9-5", 900, null]) {
-      one(fri(bad), "week.fri[1]", "not a range in HH:MM-HH:MM form");
+      one(fri(bad), "week.fri[1]", "not in the form 09:00-17:00");
     }
     const holed = ["09:00-12:00"];
     holed.length = 2;
-    one(def({ week: { fri: holed } }), "week.fri[1]", "not a range in HH:MM-HH:MM form");
+    one(def({ week: { fri: holed } }), "week.fri[1]", "not in the form 09:00-17:00");
   });
 
   it("rejects a start that is not a time", () => {
@@ -314,7 +314,7 @@ describe("validate issues", () => {
 
   it("checks ranges inside an exception", () => {
     const path = `${at("2027-12-24")}[0]`;
-    one(exceptions({ "2027-12-24": ["9-5"] }), path, "not a range in HH:MM-HH:MM form");
+    one(exceptions({ "2027-12-24": ["9-5"] }), path, "not in the form 09:00-17:00");
     one(exceptions({ "2027-12-24": ["09:00-25:00"] }), path, "end is not a valid time");
   });
 
@@ -344,7 +344,10 @@ describe("validate issues", () => {
         path: `${at(SEASON)}.monday`,
         message: "unknown day; use mon, tue, wed, thu, fri, sat or sun",
       },
-      { path: `${at(SEASON)}.sat[0]`, message: "not a range in HH:MM-HH:MM form" },
+      {
+        path: `${at(SEASON)}.sat[0]`,
+        message: "not in the form 09:00-17:00",
+      },
       { path: `${at(SEASON)}.sun`, message: "must be a list of ranges" },
     ]);
   });
