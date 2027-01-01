@@ -1,0 +1,17 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "biz-hours",
+  "description": "Business hours and opening hours for JavaScript and TypeScript: is a place open now, when does it change, and SLA deadlines that add business hours or business days to a date. Handles time zones, hours past midnight and clock changes. Zero dependencies.",
+  "folders": ["docs"],
+  "excludeFiles": ["RELEASING.md"],
+  "rules": [
+    "Always set timeZone to an IANA name such as Europe/Stockholm. Offsets such as +01:00 are refused.",
+    "Write hours as 24-hour strings with leading zeros: \"09:00-17:00\", not \"9:00-17:00\". A range such as \"18:00-02:00\" ends the next day.",
+    "Use the day keys mon, tue, wed, thu, fri, sat and sun. A missing day is closed.",
+    "No holiday data is included. Pass closed dates in exceptions, for example { \"2027-12-25\": [] }.",
+    "Pass moments to isOpen, add and the next* functions as a Date, epoch milliseconds or a Temporal value, not as a string.",
+    "Handle null from nextChange, nextOpen, nextClose, add and subtract. It means no answer was found, for example because nothing changes within 366 days.",
+    "For a status on a web page, use the open-status tag or watchStatus. A status worked out once on a server or in a build goes out of date.",
+    "Do not use biz-hours to read text such as \"next Friday\", for general date handling or for booking slots."
+  ]
+}
